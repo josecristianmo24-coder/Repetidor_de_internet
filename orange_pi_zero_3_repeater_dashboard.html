@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orange Pi Zero 3 - Repeater Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        orange: {
+                            500: '#ff6600',
+                            600: '#e55c00',
+                            700: '#cc5200',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
+
+    <header class="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+                    <i class="fa-solid fa-wifi text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight flex items-center gap-2">
+                        Orange Pi Zero 3 <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">Repeater v2.4</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">H2616 SoC • OpenWrt Optimized</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <div id="system-status-indicator" class="flex items-center space-x-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-xs font-medium text-emerald-400 hidden md:inline">Operativo (Online)</span>
+                </div>
+                <button onclick="triggerGlobalRestart()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-orange-500" title="Reiniciar Sistema">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        
+        <!-- Navigation Tabs -->
+        <div class="flex overflow-x-auto space-x-2 border-b border-slate-800 pb-2 scrollbar-none">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-medium transition bg-orange-500 text-white shadow-lg shadow-orange-500/20 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-chart-line"></i> Estado y Métricas
+            </button>
+            <button onclick="switchTab('network')" id="tab-network" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-900 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-network-wired"></i> Config. Red & AP
+            </button>
+            <button onclick="switchTab('devices')" id="tab-devices" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-900 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-users"></i> Clientes Conectados
+            </button>
+            <button onclick="switchTab('diagnostics')" id="tab-diagnostics" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-slate-200 hover:bg-slate-900 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-stethoscope"></i> Diagnósticos & Terminal
+            </button>
+        </div>
+
+        <!-- TAB CONTENT: DASHBOARD -->
+        <div id="content-dashboard" class="tab-content space-y-6">
+            
+            <!-- System Stats Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- CPU Usage -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm relative overflow-hidden group hover:border-slate-700 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Carga CPU (Quad-core)</span>
+                        <div class="p-2 rounded-xl bg-orange-500/10 text-orange-400"><i class="fa-solid fa-microchip"></i></div>
+                    </div>
+                    <div class="mt-4 flex items-baseline justify-between">
+                        <span id="stat-cpu" class="text-3xl font-bold tracking-tight">18.4%</span>
+                        <span class="text-xs text-emerald-400 flex items-center gap-1"><i class="fa-solid fa-arrow-trend-down"></i> Estable</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
+                        <div id="bar-cpu" class="bg-orange-500 h-2 rounded-full transition-all duration-500" style="width: 18.4%"></div>
+                    </div>
+                </div>
+
+                <!-- RAM Usage -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm relative overflow-hidden group hover:border-slate-700 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Memoria RAM</span>
+                        <div class="p-2 rounded-xl bg-blue-500/10 text-blue-400"><i class="fa-solid fa-memory"></i></div>
+                    </div>
+                    <div class="mt-4 flex items-baseline justify-between">
+                        <span id="stat-ram" class="text-3xl font-bold tracking-tight">342 MB</span>
+                        <span class="text-xs text-slate-400">de 1024 MB (33%)</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
+                        <div id="bar-ram" class="bg-blue-500 h-2 rounded-full transition-all duration-500" style="width: 33%"></div>
+                    </div>
+                </div>
+
+                <!-- Temperature -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm relative overflow-hidden group hover:border-slate-700 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Temperatura SoC</span>
+                        <div class="p-2 rounded-xl bg-amber-500/10 text-amber-400"><i class="fa-solid fa-temperature-three-quarters"></i></div>
+                    </div>
+                    <div class="mt-4 flex items-baseline justify-between">
+                        <span id="stat-temp" class="text-3xl font-bold tracking-tight">42.5 °C</span>
+                        <span class="text-xs text-emerald-400 flex items-center gap-1"><i class="fa-solid fa-shield-halved"></i> Normal</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
+                        <div id="bar-temp" class="bg-amber-500 h-2 rounded-full transition-all duration-500" style="width: 42.5%"></div>
+                    </div>
+                </div>
+
+                <!-- Uptime -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 backdrop-blur-sm relative overflow-hidden group hover:border-slate-700 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tiempo Activo</span>
+                        <div class="p-2 rounded-xl bg-emerald-500/10 text-emerald-400"><i class="fa-solid fa-clock"></i></div>
+                    </div>
+                    <div class="mt-4 flex items-baseline justify-between">
+                        <span id="stat-uptime" class="text-2xl font-bold tracking-tight">4d 12h 32m</span>
+                        <span class="text-xs text-emerald-400">Sin fallos</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
+                        <div class="bg-emerald-500 h-2 rounded-full w-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Network Link Quality & Throughput Overview -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Bridge Status Card -->
+                <div class="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm">
+                    <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                        <h2 class="font-semibold text-base text-slate-200 flex items-center gap-2">
+                            <i class="fa-solid fa-bridge text-orange-500"></i> Enlace de Repetición (Bridge Mode)
+                        </h2>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Conectado</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-6">
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs text-slate-400 block">Red Original (SSID)</span>
+                            <span class="text-sm font-semibold text-slate-200 mt-1 block truncate">Home_Fiber_5G_Ext</span>
+                            <span class="text-xs text-slate-500 mt-1 block">BSSID: 84:D4:7E:12:3A:F0</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs text-slate-400 block">Intensidad Señal (RSSI)</span>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-sm font-semibold text-emerald-400">-54 dBm</span>
+                                <span class="text-xs bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded">Excelente</span>
+                            </div>
+                            <span class="text-xs text-slate-500 mt-1 block">Enlace Link: 433 Mbps</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs text-slate-400 block">Canal / Frecuencia</span>
+                            <span class="text-sm font-semibold text-slate-200 mt-1 block">Canal 36 (5.180 GHz)</span>
+                            <span class="text-xs text-slate-500 mt-1 block">Ancho banda: 80 MHz</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex justify-between text-xs text-slate-400 font-medium">
+                            <span>Tasa de Transferencia Actual (TX / RX)</span>
+                            <span class="text-slate-200"><i class="fa-solid fa-arrow-up text-orange-400"></i> 14.2 Mbps &nbsp;|&nbsp; <i class="fa-solid fa-arrow-down text-blue-400"></i> 68.5 Mbps</span>
+                        </div>
+                        <div class="w-full bg-slate-950 rounded-xl h-3 p-0.5 border border-slate-800 flex overflow-hidden">
+                            <div class="bg-gradient-to-r from-orange-500 to-amber-500 h-full rounded-lg transition-all duration-700" style="width: 65%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions / Mode Toggle -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm flex flex-col justify-between">
+                    <div>
+                        <h2 class="font-semibold text-base text-slate-200 flex items-center gap-2 mb-4">
+                            <i class="fa-solid fa-sliders text-orange-500"></i> Acciones Rápidas
+                        </h2>
+                        <div class="space-y-3">
+                            <button onclick="toggleRepeaterMode()" id="btn-mode-toggle" class="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-medium text-sm transition flex items-center justify-between shadow-lg shadow-orange-600/20 active:scale-98">
+                                <span class="flex items-center gap-2"><i class="fa-solid fa-rotate"></i> Estado Repeater</span>
+                                <span id="repeater-status-text" class="text-xs bg-orange-700 px-2 py-0.5 rounded-full font-semibold">Activo</span>
+                            </button>
+                            <button onclick="scanNetworks()" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm transition flex items-center justify-between active:scale-98">
+                                <span class="flex items-center gap-2"><i class="fa-solid fa-magnifying-glass"></i> Escanear Wi-Fi</span>
+                                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                            </button>
+                            <button onclick="renewIP()" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm transition flex items-center justify-between active:scale-98">
+                                <span class="flex items-center gap-2"><i class="fa-solid fa-arrows-rotate"></i> Renovar Lease DHCP</span>
+                                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-800/80 text-xs text-slate-400 flex items-center justify-between">
+                        <span>Firmware Build</span>
+                        <span class="font-mono text-slate-300">OpenWrt 23.05.2 r23630</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- TAB CONTENT: NETWORK CONFIGURATION -->
+        <div id="content-network" class="tab-content hidden space-y-6">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm max-w-3xl mx-auto">
+                <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
+                    <div>
+                        <h2 class="font-semibold text-lg text-slate-200">Configuración del Access Point (Repetidor)</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Modifica los parámetros de emisión de la señal repetida por la Orange Pi Zero 3.</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
+                        <i class="fa-solid fa-wifi text-lg"></i>
+                    </div>
+                </div>
+
+                <form id="network-form" onsubmit="saveNetworkConfig(event)" class="space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">SSID (Nombre de Red)</label>
+                            <input type="text" id="cfg-ssid" value="OrangePi_Repeater_Ext" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Banda Inalámbrica</label>
+                            <select id="cfg-band" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition">
+                                <option value="2.4ghz">2.4 GHz (Mayor cobertura)</option>
+                                <option value="5ghz" selected>5 GHz (Alta velocidad)</option>
+                                <option value="dual">Dual Band Simultaneous</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Tipo de Seguridad</label>
+                            <select id="cfg-security" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition">
+                                <option value="wpa2-psk" selected>WPA2-PSK (AES)</option>
+                                <option value="wpa3-sae">WPA3-SAE (Máxima Seguridad)</option>
+                                <option value="mixed">WPA2/WPA3 Mixed</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Contraseña Wi-Fi</label>
+                            <div class="relative">
+                                <input type="password" id="cfg-pass" value="securepassword123" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition pr-10">
+                                <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">
+                                    <i class="fa-solid fa-eye" id="pass-icon"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-800 flex items-center justify-end space-x-3">
+                        <button type="button" onclick="resetNetworkForm()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Cancelar</button>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-medium transition shadow-lg shadow-orange-600/20 flex items-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> Guardar y Aplicar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- TAB CONTENT: CONNECTED DEVICES -->
+        <div id="content-devices" class="tab-content hidden space-y-6">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-800 gap-4">
+                    <div>
+                        <h2 class="font-semibold text-lg text-slate-200">Dispositivos Conectados al Repetidor</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Listado de clientes DHCP activos en la subred Orange Pi Zero 3.</p>
+                    </div>
+                    <button onclick="refreshDevicesList()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition flex items-center gap-2">
+                        <i class="fa-solid fa-arrows-rotate" id="refresh-icon"></i> Actualizar Lista
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto mt-4">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <th class="py-3 px-4">Dispositivo / Hostname</th>
+                                <th class="py-3 px-4">Dirección IP</th>
+                                <th class="py-3 px-4">Dirección MAC</th>
+                                <th class="py-3 px-4">Señal (RSSI)</th>
+                                <th class="py-3 px-4">Velocidad Link</th>
+                                <th class="py-3 px-4 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devices-table-body" class="divide-y divide-slate-800/60 text-sm">
+                            <tr class="hover:bg-slate-800/30 transition">
+                                <td class="py-3.5 px-4 flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-laptop"></i>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium text-slate-200 block">MacBook-Pro-M2</span>
+                                        <span class="text-xs text-slate-500">Wi-Fi 5GHz</span>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 font-mono text-slate-300">192.168.1.104</td>
+                                <td class="py-3.5 px-4 font-mono text-xs text-slate-400">A4:83:E7:89:21:44</td>
+                                <td class="py-3.5 px-4 text-emerald-400 font-medium">-58 dBm</td>
+                                <td class="py-3.5 px-4 text-slate-300">325 Mbps</td>
+                                <td class="py-3.5 px-4 text-right">
+                                    <button onclick="blockDevice('MacBook-Pro-M2')" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 transition text-xs" title="Bloquear Dispositivo">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30 transition">
+                                <td class="py-3.5 px-4 flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-mobile-screen"></i>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium text-slate-200 block">iPhone-15-Pro</span>
+                                        <span class="text-xs text-slate-500">Wi-Fi 5GHz</span>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 font-mono text-slate-300">192.168.1.112</td>
+                                <td class="py-3.5 px-4 font-mono text-xs text-slate-400">74:40:BB:22:91:02</td>
+                                <td class="py-3.5 px-4 text-emerald-400 font-medium">-45 dBm</td>
+                                <td class="py-3.5 px-4 text-slate-300">433 Mbps</td>
+                                <td class="py-3.5 px-4 text-right">
+                                    <button onclick="blockDevice('iPhone-15-Pro')" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 transition text-xs" title="Bloquear Dispositivo">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30 transition">
+                                <td class="py-3.5 px-4 flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-tv"></i>
+                                    </div>
+                                    <div>
+                                        <span class="font-medium text-slate-200 block">Smart-TV-Sala</span>
+                                        <span class="text-xs text-slate-500">Wi-Fi 2.4GHz</span>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 font-mono text-slate-300">192.168.1.128</td>
+                                <td class="py-3.5 px-4 font-mono text-xs text-slate-400">CC:2D:E0:11:88:59</td>
+                                <td class="py-3.5 px-4 text-amber-400 font-medium">-72 dBm</td>
+                                <td class="py-3.5 px-4 text-slate-300">65 Mbps</td>
+                                <td class="py-3.5 px-4 text-right">
+                                    <button onclick="blockDevice('Smart-TV-Sala')" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 transition text-xs" title="Bloquear Dispositivo">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB CONTENT: DIAGNOSTICS -->
+        <div id="content-diagnostics" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Ping / Speedtest Simulator -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm flex flex-col justify-between">
+                    <div>
+                        <h2 class="font-semibold text-base text-slate-200 flex items-center gap-2 mb-4">
+                            <i class="fa-solid fa-gauge-high text-orange-500"></i> Prueba de Latencia & Conectividad
+                        </h2>
+                        <p class="text-xs text-slate-400 mb-6">Ejecuta pruebas de diagnóstico hacia el gateway principal o servidores DNS externos (Cloudflare/Google).</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Destino del Ping</label>
+                                <input type="text" id="ping-target" value="1.1.1.1" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-orange-500 font-mono">
+                            </div>
+
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 h-32 overflow-y-auto" id="ping-output">
+                                > Listo para iniciar diagnóstico de red...<br>
+                                > Gateway: 192.168.1.1 [OK]<br>
+                                > DNS Resolver: 1.1.1.1 [OK]
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-800">
+                        <button onclick="runPingTest()" id="btn-run-ping" class="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-medium text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-orange-600/20">
+                            <i class="fa-solid fa-play"></i> Ejecutar Test de Ping
+                        </button>
+                    </div>
+                </div>
+
+                <!-- System Logs / Kernel Output -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="font-semibold text-base text-slate-200 flex items-center gap-2">
+                                <i class="fa-solid fa-terminal text-orange-500"></i> Logs del Sistema (Kernel / Hostapd)
+                            </h2>
+                            <button onclick="clearLogs()" class="text-xs text-slate-400 hover:text-slate-200">Limpiar</button>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">Registro en tiempo real del servicio de repetición Wi-Fi en Orange Pi Zero 3.</p>
+
+                        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-emerald-400 h-44 overflow-y-auto space-y-1" id="system-logs">
+                            <div>[ 124.502] wlan0: STA a4:83:e7:89:21:44 IEEE 802.11: authenticated</div>
+                            <div>[ 124.510] wlan0: STA a4:83:e7:89:21:44 IEEE 802.11: associated</div>
+                            <div>[ 124.522] wlan0: AP-STA-CONNECTED a4:83:e7:89:21:44</div>
+                            <div>[ 124.535] DHCP: client 192.168.1.104 leased successfully</div>
+                            <div>[ 310.120] br-lan: bridge interface active and forwarding</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between">
+                        <span class="text-xs text-slate-400">Nivel de Log: <strong class="text-slate-200">Notice / Info</strong></span>
+                        <button onclick="downloadLogs()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition flex items-center gap-2">
+                            <i class="fa-solid fa-download"></i> Descargar Logs
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950/80 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>Orange Pi Zero 3 Repeater Interface • Powered by Allwinner H616</span>
+            <span>Seguridad WPA3/WPA2 • Enlace Estable 5GHz</span>
+        </div>
+    </footer>
+
+    <!-- Global Notification / Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-3 pointer-events-none"></div>
+
+    <!-- Modal confirmation / Message box (No native alert) -->
+    <div id="custom-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all scale-95 opacity-0" id="modal-box">
+            <div class="flex items-center space-x-3 mb-4">
+                <div id="modal-icon" class="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 id="modal-title" class="font-semibold text-slate-100 text-base">Aviso del Sistema</h3>
+                    <p id="modal-desc" class="text-xs text-slate-400 mt-0.5">¿Estás seguro de realizar esta acción en la Orange Pi Zero 3?</p>
+                </div>
+            </div>
+            <div id="modal-content-custom" class="my-4"></div>
+            <div class="flex items-center justify-end space-x-3 mt-6">
+                <button onclick="closeModal()" id="modal-btn-cancel" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Cancelar</button>
+                <button id="modal-btn-confirm" class="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-medium transition shadow-lg shadow-orange-600/20">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-orange-500', 'text-white', 'shadow-lg', 'shadow-orange-500/20');
+                btn.classList.add('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
+            });
+
+            document.getElementById(`content-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.remove('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
+            activeBtn.classList.add('bg-orange-500', 'text-white', 'shadow-lg', 'shadow-orange-500/20');
+        }
+
+        // Toast notification system
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgColors = {
+                success: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300',
+                error: 'bg-rose-500/10 border-rose-500/30 text-rose-300',
+                info: 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+            };
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-circle-info text-blue-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-center space-x-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl transition-all duration-300 transform translate-y-2 opacity-0 ${bgColors[type] || bgColors.success}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.success} text-base"></i>
+                <span class="text-xs font-medium">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Custom Modal control
+        function openModal({ title, desc, icon, onConfirm }) {
+            const modal = document.getElementById('custom-modal');
+            const box = document.getElementById('modal-box');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            
+            const confirmBtn = document.getElementById('modal-btn-confirm');
+            // Clone to remove old listeners
+            const newConfirmBtn = confirmBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+            newConfirmBtn.onclick = () => {
+                onConfirm();
+                closeModal();
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                box.classList.remove('scale-95', 'opacity-0');
+                box.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            const box = document.getElementById('modal-box');
+            box.classList.remove('scale-100', 'opacity-100');
+            box.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        // Password visibility toggle
+        function togglePasswordVisibility() {
+            const passInput = document.getElementById('cfg-pass');
+            const passIcon = document.getElementById('pass-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                passIcon.classList.remove('fa-eye');
+                passIcon.classList.add('fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                passIcon.classList.remove('fa-eye-slash');
+                passIcon.classList.add('fa-eye');
+            }
+        }
+
+        // Live telemetry simulation loop
+        setInterval(() => {
+            // CPU jitter
+            const cpuVal = (15 + Math.random() * 8).toFixed(1);
+            document.getElementById('stat-cpu').innerText = `${cpuVal}%`;
+            document.getElementById('bar-cpu').style.width = `${cpuVal}%`;
+
+            // RAM jitter
+            const ramVal = Math.floor(330 + Math.random() * 25);
+            document.getElementById('stat-ram').innerText = `${ramVal} MB`;
+            document.getElementById('bar-ram').style.width = `${(ramVal/1024)*100}%`;
+
+            // Temp jitter
+            const tempVal = (41.0 + Math.random() * 3).toFixed(1);
+            document.getElementById('stat-temp').innerText = `${tempVal} °C`;
+            document.getElementById('bar-temp').style.width = `${(tempVal/80)*100}%`;
+        }, 3000);
+
+        // Actions
+        function toggleRepeaterMode() {
+            openModal({
+                title: "Cambiar Estado del Repetidor",
+                desc: "Esto pausará temporalmente la retransmisión de paquetes en la interfaz wlan0. ¿Deseas continuar?",
+                onConfirm: () => {
+                    showToast("Estado del repetidor conmutado correctamente", "success");
+                    const statusText = document.getElementById('repeater-status-text');
+                    if (statusText.innerText === "Activo") {
+                        statusText.innerText = "Pausado";
+                        statusText.className = "text-xs bg-amber-700 px-2 py-0.5 rounded-full font-semibold";
+                    } else {
+                        statusText.innerText = "Activo";
+                        statusText.className = "text-xs bg-orange-700 px-2 py-0.5 rounded-full font-semibold";
+                    }
+                }
+            });
+        }
+
+        function triggerGlobalRestart() {
+            openModal({
+                title: "Reiniciar Orange Pi Zero 3",
+                desc: "El dispositivo se reiniciará por completo. Perderás la conexión Wi-Fi durante aproximadamente 30 segundos.",
+                onConfirm: () => {
+                    showToast("Enviando señal de reinicio al sistema...", "info");
+                    setTimeout(() => {
+                        showToast("Dispositivo reiniciado con éxito", "success");
+                    }, 3000);
+                }
+            });
+        }
+
+        function scanNetworks() {
+            showToast("Escaneando redes cercanas en bandas 2.4 y 5 GHz...", "info");
+            setTimeout(() => {
+                showToast("Se encontraron 7 redes Wi-Fi adyacentes", "success");
+            }, 2000);
+        }
+
+        function renewIP() {
+            showToast("Renovando lease DHCP con el router principal...", "info");
+            setTimeout(() => {
+                showToast("IP renovada: 192.168.1.52 (Gateway: 192.168.1.1)", "success");
+            }, 1500);
+        }
+
+        function saveNetworkConfig(e) {
+            e.preventDefault();
+            const ssid = document.getElementById('cfg-ssid').value;
+            showToast(`Aplicando nueva configuración SSID: ${ssid}...`, "info");
+            setTimeout(() => {
+                showToast("Configuración inalámbrica guardada y aplicada con éxito", "success");
+            }, 1500);
+        }
+
+        function resetNetworkForm() {
+            document.getElementById('network-form').reset();
+            showToast("Formulario restablecido a valores anteriores", "info");
+        }
+
+        function refreshDevicesList() {
+            const icon = document.getElementById('refresh-icon');
+            icon.classList.add('animate-spin');
+            setTimeout(() => {
+                icon.classList.remove('animate-spin');
+                showToast("Lista de clientes actualizados", "success");
+            }, 1000);
+        }
+
+        function blockDevice(deviceName) {
+            openModal({
+                title: `Bloquear dispositivo (${deviceName})`,
+                desc: "El cliente será desconectado inmediatamente y se añadirá su dirección MAC a la lista negra.",
+                onConfirm: () => {
+                    showToast(`Dispositivo ${deviceName} bloqueado con éxito`, "error");
+                }
+            });
+        }
+
+        function runPingTest() {
+            const target = document.getElementById('ping-target').value;
+            const output = document.getElementById('ping-output');
+            const btn = document.getElementById('btn-run-ping');
+            
+            btn.disabled = true;
+            btn.innerHT

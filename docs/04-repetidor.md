@@ -1,0 +1,216 @@
+# 04 — El repetidor
+
+> **Estado: funcionando.** Verificado por serial y por red. El registro de los
+> problemas encontrados está en
+> [05 — Hallazgos y problemas](05-hallazgos-y-problemas.md).
+
+---
+
+## Topología
+
+Se reutiliza la aplicación que ya estaba instalada en
+`/opt/orangepi-repeter`, en vez de escribir una desde cero. Sus scripts se
+encargan de todo; esta página describe cómo quedó configurado.
+
+```
+   router de tu casa
+   ARRIS-72F2  38:4C:90:D3:72:F0
+   2.4 GHz  canal 6
+        │
+        │  (STA, anclada al BSSID del router)
+        ▼
+   ┌──────────────────────────┐
+   │   Orange Pi Zero 3       │
+   │                          │
+   │  wlx000c43af05e7  RT3070  → subida 2.4 GHz ── 192.168.0.19/24
+   │        │                 │
+   │        │  ip_forward + MASQUERADE
+   │        │                 │
+   │  wlan0        UWE5622   → AP 5 GHz canal 36 ── 10.42.0.1/24
+   │                          │
+   │  wlxccbabd6ea9e9  RTL8192EU → libre (repuesto)
+   └──────────────────────────┘
+        ▲
+        │  misma red, mismo nombre
+   tus dispositivos
+```
+
+**Un solo nombre de red.** El AP repite `ARRIS-72F2`, el mismo SSID del router.
+Los dispositivos eligen solos la señal más fuerte, sin que tengas que
+desconectarte de una red para conectarte a otra.
+
+> **Ojo con el anclaje.** Ese mecanismo elige por señal, no por velocidad. Si un
+> equipo tiene el BSSID del router fijado, se queda en el router aunque el
+> repetidor tenga el doble de señal. Para pruebas se ancló a propósito y fue
+> justo lo que hizo que la notebook quedara en 2.4 GHz. Ver
+> [hallazgo 13](05-hallazgos-y-problemas.md#13-el-bssid-anclado-en-la-notebook-la-mandaba-a-la-red-lenta).
+> La web muestra el comando para anclar al repetidor a propósito, que es lo
+> contrario.
+
+## Reparto de radios
+
+Elegido a partir de pruebas reales de cada radio como AP y como cliente, no de
+suposiciones:
+
+| Radio | Interfaz | Driver | Rol | Teórico | Por qué |
+| --- | --- | --- | --- | --- | --- |
+| Ralink RT3070 (USB, antena grande) | `wlx000c43af05e7` | `rt2800usb` | **subida** | 65 Mbit/s | Es 1x1 y lento, pero su antena atraviesa un piso. La señal hacia el router es de las mejores. |
+| Unisoc UWE5622 (interno) | `wlan0` | `unisoc_wifi` | **AP 5 GHz** | 1170 Mbit/s | Probado como AP y funciona. Es donde se consume el ancho de banda local. |
+| TP-Link TL-WN823N RTL8192EU (USB) | `wlxccbabd6ea9e9` | `rtl8192eu` | libre (apagado) | 130 Mbit/s | Sobra. Queda de repuesto o para un segundo AP en 2.4 GHz. |
+
+El criterio fue: **el radio más débil y con mejor antena se dedica a la subida**,
+porque es el tramo que tiene que cruzar el piso. El rápido atiende a los
+dispositivos que están cerca.
+
+### Estado real de los adaptadores (verificado el 28-sep-2026)
+
+```
+wlan0             UP   AP 5 GHz  ch36  SSID ARRIS-72F2  10.42.0.1/24   hostapd
+wlx000c43af05e7   UP   subida 2.4 GHz → ARRIS-72F2 (BSSID 38:4C:90:D3:72:F0)
+                           192.168.0.19/24   wpa_supplicant + DHCP, NAT MASQUERADE
+wlxccbabd6ea9e9   DOWN libre / repuesto (TP-Link RTL8192EU)
+end0              DOWN Ethernet sin uso
+```
+
+La subida trae dos redes guardadas en `wpa_supplicant`: `ARRIS-72F2` (con `bssid`
+fijado al router) y `UNET-PARRA` de respaldo.
+
+## El detalle que hace funcionar el SSID único
+
+Pinear el BSSID del router en la configuración de subida:
+
+```
+network={
+	ssid="ARRIS-72F2"
+	psk="10D5FCD2BA68D178"
+	bssid=38:4C:90:D3:72:F0
+	key_mgmt=WPA-PSK
+}
+```
+
+Sin `bssid`, la Orange Pi termina conectándose a **su propio AP** (mismo SSID y
+más señal), lo que es un bucle y tumba la subida. El `bssid` va **sin
+comillas**; `ssid` y `psk` sí.
+
+Resultado, visto desde la notebook:
+
+| BSSID | SSID | Canal | Banda | Señal |
+| --- | --- | --- | --- | --- |
+| `38:4C:90:D3:72:F0` | ARRIS-72F2 | 6 | 2.4 GHz | 62 (router) |
+| `94:23:72:0F:22:62` | ARRIS-72F2 | 36 | 5 GHz | 100 (Orange Pi) |
+
+## Direcciones
+
+| | |
+| --- | --- |
+| Red de origen | `192.168.0.0/24`, gateway `192.168.0.1` |
+| Orange Pi en la red de origen | `192.168.0.19` |
+| Red del AP | `10.42.0.0/24` |
+| Orange Pi en la red del AP | `10.42.0.1` |
+| DHCP para clientes | `10.42.0.10` – `10.42.0.254` |
+| Web UI | `http://192.168.0.19:8080` |
+
+## Servicio
+
+Arranque por niveles (ver [hallazgo 17](05-hallazgos-y-problemas.md#17-sin-red-raíz-la-cadena-de-arranque-cortaba-la-placa-quedaba-inalcanzable)):
+
+1. **N2 — `scripts/conectar-wifi.sh`** — STA: levanta `wpa_supplicant`, espera
+   asociación y pide IP por DHCP. Si no hay red raíz loguea `AVISO` y sale con 0
+   **sin cortar** (soft-fail): `wpa_supplicant` queda corriendo para
+   reconectar solo.
+2. **N3 — `scripts/iniciar-hotspot.sh`** — AP: `hostapd`, IP del AP, `dnsmasq`,
+   IP forwarding y `MASQUERADE`. hostapd y dnsmasq salen **siempre**; el NAT solo
+   si la subida está asociada y con IP. Sin subida queda "modo configuración"
+   (web utilizable, sin internet).
+3. **N4 — `orangepi-webui.service`** — la interfaz web en Go (`:8080`), siempre
+   arriba y accesible desde `10.42.0.1:8080` (clientes del AP) o con la IP de la
+   subida. **Solo edita configuración y muestra estado**: no ejecuta los scripts.
+
+Están `enabled`, así que arrancan solos. Confirmado sobreviviendo a un reinicio
+completo, con y sin red raíz.
+
+## Archivos de configuración
+
+| Archivo | Qué controla |
+| --- | --- |
+| `configs/redes.conf` | redes a las que puede conectarse la STA, una por línea: `SSID\|CLAVE\|BSSID` (BSSID opcional) |
+| `configs/hostapd.conf` | el AP: SSID, banda, canal, clave |
+| `configs/dnsmasq.conf` | DHCP **y DNS** de la red del AP — si el 53 no escucha no hay internet, ver [hallazgo 12](05-hallazgos-y-problemas.md#12-port0-en-dnsmasq-con-barras-y-sin-internet) |
+| `scripts/conectar-wifi.sh` | genera el config de `wpa_supplicant` desde `redes.conf` |
+| `scripts/iniciar-hotspot.sh` | arma el lado del AP |
+
+## Los dos modos
+
+La web y los scripts manejan dos modos, y en los dos la red del AP es siempre una
+subred propia con NAT. Lo único que cambia es el nombre que se emite.
+
+| Modo | SSID emitido | Clave | Cuándo |
+| --- | --- | --- | --- |
+| `mismo_ssid` | `ARRIS-72F2` (el del router) | la del router | Una sola red visible. Los equipos cambian solos de radio. |
+| `ssid_indep` | `ARRIS-72F2 2DO PISO` (configurable) | la del router (configurable) | Nombre propio: el equipo está en el repetidor, sin ambigüedad. |
+
+> **Cómo saber a cuál de las dos estás (en `mismo_ssid`):** como el router solo
+> emite en 2.4 GHz, si tu teléfono muestra la red en **5 GHz** estás en el
+> repetidor; en **2.4 GHz** estás en el router. También por BSSID:
+> `94:23:72:0F:22:62` = repetidor, `38:4C:90:D3:72:F0` = router.
+
+> **Sobre `ssid_indep` y las contraseñas:** se probó con el nombre
+> `ARRIS-72F2 2DO PISO` usando la misma clave del router, con dos resultados a
+> tener en cuenta. El primero es que un nombre distinto **no hereda** el password
+> guardado de otra red: cada equipo tiene que escribir la clave **una vez** cuando
+> se conecte por primera vez (después la recuerda). El segundo es el bug del
+> `hallazgo 16`, que ya está corregido. Por eso hoy se quedó `mismo_ssid`: es la
+> opción "sin digitar nada" y el 5 GHz delata al repetidor. La web conserva
+> `ssid_indep` cargado por si se quiere volver.
+
+La banda se elige aparte: `5g` (canal 36) o `24g` (canal 11). El canal 11 no se
+pisa con el 6 del router, así que sirve de 2.4 GHz sin interferencia.
+
+```
+modo=mismo_ssid
+banda=5g
+```
+
+**No existe un tercer modo con puente L2.** Se intentó y los tres drivers de la
+placa lo rechazan con `Device does not allow enslaving to a bridge.` Además es
+peligroso: un AP repitiendo el SSID del router sin puente real es un señuelo que
+corta la salida a internet de quien se conecte por roaming. El rechazo está en
+el script, en la API y en los dos modos, así que no se puede activar por error.
+Ver [hallazgo 14](05-hallazgos-y-problemas.md#14-no-hay-roaming-inteligente-y-no-se-puede-hacer).
+
+## Lo que decide cuál radio usás
+
+No hay roaming inteligente, y no es por falta de intento: coordinar el router
+con el repetidor exigiría 802.11k/r/v del lado del ARRIS, que no se puede
+configurar, y el driver interno de la placa **rechaza las interfaces virtuales
+de AP**, así que tampoco se puede ofrecer un segundo BSS. Los dos intentos
+documentados en el
+[hallazgo 14](05-hallazgos-y-problemas.md#14-no-hay-roaming-inteligente-y-no-se-puede-hacer).
+
+Lo que sí hay:
+
+- **Elección por señal.** Con el mismo SSID, el equipo se va a la más fuerte.
+- **Anclaje explícito.** La web muestra el BSSID del AP y copia el comando
+  `nmcli` para forzar a un equipo al repetidor.
+- **Nombre propio.** `ssid_indep` elimina la ambigüedad por completo.
+
+Y una limitación que conviene tener clara: **el tramo hacia el router es el
+dongle USB de 2.4 GHz**, así que aunque tu equipo se conecte al AP por 5 GHz, el
+caudal total queda topado ahí. Lo que mejora de verdad es la latencia (de
+114–281 ms a 34–38 ms en la prueba) y la cobertura.
+
+## Limitaciones conocidas
+
+- **Doble salto de radio.** Tus dispositivos hablan con el AP, y el AP habla con
+  el router. Se usa el doble de aire. Es inherente a repetir por vía aérea; la
+  alternativa es entrar por Ethernet.
+- **Mismo nombre, distinta red.** Los clientes del AP reciben `10.42.0.x` y los
+  del router `192.168.0.x`. Para el usuario es una sola red, pero técnicamente
+  son dos subredes con NAT. Una sesión ya abierta puede cortarse al cambiar de
+  radio; el dispositivo se reconnecta solo.
+- **Sin failover.** Si la STA se cae, el AP sigue emitiendo pero sin salida.
+- **Caudal topado por la subida.** El enlace al router es 2.4 GHz (RT3070 por
+  USB). El AP de 5 GHz mejora latencia y cobertura, no el pico de descarga.
+- **El reloj depende de HTTP.** No hay NTP (ver
+  [hallazgo 6](05-hallazgos-y-problemas.md#6-la-placa-no-tiene-rtc-y-el-isp-bloquea-ntp)).
+  Si también falla HTTP, el reloj queda corrido y HTTPS deja de funcionar.

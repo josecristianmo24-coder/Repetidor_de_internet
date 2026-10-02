@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.env
+.venv
+venv/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+/tmp/opencode/
+
+# Serial
+serialrun/
+
+# Build artifacts
+web/backend/repeter
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~

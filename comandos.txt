@@ -1,0 +1,74 @@
+ sudo screen /dev/ttyUSB0 115200              /// para entrar al seria, solo sirve si esta conectado el tll a la lap, y una vez
+ dentro de el screen conectar o prender la orange
+Restaurar repetidor Wi-Fi en Orange Pi Zero 3
+  Continue  opencode -s ses_f1b5998e6ffeCCfgtUT82b5GXa
+
+  ejemplo:===
+  mova-estudio/
+├── README.md                            <- este indice
+├── docs/
+│   ├── indice-general.md                <- explicacion en criollo (23-24)
+│   ├── auditoria-2026-09-25/
+│   │   ├── README-BORRADOR-2026-09-25.md   bitacora en vivo del 25
+│   │   └── README-IA-Apapacho.md           superficie de IA (chat)
+│   ├── web/                             <- giro web: superficie, edge
+│   │   └── README-WEB.md                   functions, hallazgos W, limites
+│   ├── auditoria-2026-09-24/
+│   │   ├── FINDINGS-INDEX.md               indice maestro de hallazgos
+│   │   ├── INVESTIGACION-RONDA-{1..5}.md    como se llego a cada hallazgo
+│   │   └── CONFIRMACIONES-EN-VIVO.md        impacto y parche
+│   └── hallazgos-parcheados-2026-09-23/  <- vectores corregidos en produccion
+├── lab-repro/                           <- replicas de los vectores (cuenta propia)
+│   └── .env.example                     <- plantilla (jamas credenciales reales)
+└── artifacts/                           <- material analizado (apk, frontend, hashes)
+
+=== 
+
+===== mapa de navegacion ORANGE (ver docs/00-mapa-de-navegacion.md) =====
+
+3 puertas para entrar:
+  serial:  nohup python3 opi-serial.py &  +  ./opi.sh "comando"    (TTL a la lap)
+  web:     http://192.168.0.19:8080   (o 10.42.0.1:8080 desde el AP)  clave josecri.24
+  ssh:     sshpass -p 'josecri.24' ssh jose@192.168.0.19             (con subida)
+
+repo lap:
+repetidor de internet/
+├── README.md                     <- indice + arranque por niveles
+├── comandos.txt                  <- esto
+├── opi-serial.py / opi-ctl.py / opi-expect.py / opi.sh / opi-login.sh
+├── scripts/                      <- espejo del deploy (conectar-wifi.sh N2, iniciar-hotspot.sh N3)
+├── web/                          <- desplegar.sh + backend/main.go + backend/README-API.md
+└── docs/                         <- 00 navegacion, 01 placa/consola, 02 herramientas,
+                                     03 diagnostico, 04 repetidor, 05 hallazgos (1..17)
+
+placa /opt/orangepi-repeter/
+├── scripts/{conectar-wifi.sh,iniciar-hotspot.sh}   <- vivos (N2 y N3)
+├── configs/redes.conf            <- subida: ARRIS-72F2 (BSSID anclado) + UNET-PARRA backup
+├── configs/modo.conf             <- modo=ssid_indep hoy, banda=5g, ap indep
+├── configs/independiente.conf    <- valores independientes guardados
+├── configs/hostapd.conf,dnsmasq.conf  <- GENERADOS por iniciar-hotspot
+├── configs/webauth.conf          <- hash de la clave web
+└── webui/{backend/repeter,frontend/index.html}   <- N4 web :8080
+
+sysv/systemd vivos: orangepi-repeter (enabled, N2+N3 oneshot) + orangepi-webui (enabled, N4)
+viejos inactivos: orangepi-red (disabled), orangepi-hotspot (masked)
+
+loggueo: /var/log/repetidor.log, /var/log/conectar-wifi.log, journalctl -u orangepi-repeter
+mapa rapido "quiero ver X":  estado/web -> web UI | subida -> iw wlx.. link | AP -> iw wlan0 info
+                            servicios -> systemctl is-active | ultimo arranque -> journalctl
+
+
+
+
+                           
+Latencia
+
+36 ms                                       (medidor)
+                                             0–100 ms
+              Correcta, por debajo de 60 ms
+                               
+
+
+                               opencode -s ses_f1b5998e6ffeCCfgtUT82b5GXa
+
+                               opencode -s ses_f0615b8d8ffemaRq25KI0EeHfb
