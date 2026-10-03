@@ -32,7 +32,7 @@ Arquitectura: La placa tiene dos interfaces WiFi:
 | Red | Uplink en `192.168.0.8/24`, AP en `10.42.0.1/24` |
 | Repetidor | Operativo (ver `docs/04-repetidor.md`) |
 | Modos | `ssid_indep` hoy (AP `ARRIS-72F2 2DO PISO`); `mismo_ssid` disponible |
-| Web UI | `http://192.168.0.19:8080` (LAN) / `http://10.42.0.1:8080` (AP), con clave |
+| Web UI | `http://<ip-uplink>:8080` (LAN) / `http://10.42.0.1:8080` (AP), con clave |
 | Arranque | Automático por niveles (ver sección Arranque por niveles) |
 | Ubicación | Ajijic, Guadalajara, Jalisco → `America/Mexico_City`, regdom `MX` |
 
@@ -70,12 +70,17 @@ sudo screen /dev/ttyUSB0 38400
 
 | Documento | Qué cubre |
 |-----------|-----------|
+| `README-ESTABLE.md` | **Lo fijo**: puertas de entrada, niveles de arranque, reglas de oro y coordenadas que no cambian |
+| `README-DEPLOY.md` | Cómo llevar cambios a la placa, comprobarlos y hacer rollback |
 | `docs/00-mapa-de-navegacion.md` | Mapa de navegación: dónde vive cada pieza, las 3 puertas de entrada y cómo ver la Orange |
 | `docs/01-placa-y-consola.md` | Hardware, cableado del serial, cómo entrar y qué hacer si no entra |
 | `docs/02-herramientas.md` | Los 4 scripts, cómo se relacionan y los bugs que se arreglaron |
 | `docs/03-diagnostico.md` | Lo que se relevó en la placa y por qué el repetidor viejo no funcionaba |
 | `docs/04-repetidor.md` | Topología, reparto y **estado final de los adaptadores**, los dos modos y el límite del roaming |
 | `docs/05-hallazgos-y-problemas.md` | **Los problemas reales que aparecieron y cómo se resolvieron** |
+| `docs/06-mantenimiento-del-sistema.md` | Actualizaciones de apt/kernel: procedimiento y los dos fallos DKMS conocidos |
+| `web/backend/README-API.md` | Contrato de la API y arquitectura del backend |
+| `web/README.md` | Frontend modular: cómo modificarlo sin romperlo |
 
 El estado real de las piezas de la placa está en `docs/04-repetidor.md#servicio` y el contrato de la API en `/opt/orangepi-repeter/webui/backend/README-API.md`.
 
@@ -102,7 +107,7 @@ N4  WEB     orangepi-webui       panel de configuración siempre arriba,
 
 Con eso, en un lugar nuevo:
 
-- Si hay una red raíz alcanzable (la de casa, o cualquiera guardada en `redes.conf`), a los ~40 s la repite con NAT normal (web en `http://192.168.0.19:8080`).
+- Si hay una red raíz alcanzable (la de casa, o cualquiera guardada en `redes.conf`), a los ~40 s la repite con NAT normal (web en `http://<ip-uplink>:8080`; la IP la asigna el router por DHCP y puede cambiar).
 - Si **no** hay ninguna, el AP de configuración sale igual (SSID del modo vigente, subred `10.42.0.1`), se entra a la web desde el AP (`http://10.42.0.1:8080`), se configura lo que haga falta, y al reiniciar con la subida presente queda todo armado. `wpa_supplicant` queda corriendo: si la red raíz aparece más tarde, la placa se asocia sola.
 
 Los niveles los ejecutan los scripts `scripts/conectar-wifi.sh` (N2) y `scripts/iniciar-hotspot.sh` (N3), que en la placa están en `/opt/orangepi-repeter/scripts/` y se reflejan en este repo. Ver [hallazgo 17](docs/05-hallazgos-y-problemas.md#17-sin-red-raíz-la-cadena-de-arranque-cortaba-y-la-placa-quedaba-inalcanzable).
@@ -111,7 +116,7 @@ Los niveles los ejecutan los scripts `scripts/conectar-wifi.sh` (N2) y `scripts/
 
 ## Web UI
 
-`http://192.168.0.19:8080` (y `http://10.42.0.1:8080` desde el AP, aunque no haya subida) — pide una clave antes de entrar. Backend en Go que solo lee estado y configuración; no ejecuta los scripts de red.
+`http://<ip-uplink>:8080` (y `http://10.42.0.1:8080` desde el AP, aunque no haya subida) — pide una clave antes de entrar. Backend en Go que solo lee estado y configuración; no ejecuta los scripts de red.
 
 - **Estado**: tablero con comprobaciones reales (subida, internet, AP, DHCP, DNS, servicio, reloj), interfaces, señal y datos de la placa.
 - **Modo y banda**: cambio entre `mismo_ssid` y `ssid_indep`, banda 5 GHz/2.4 GHz. Cada cambio reinicia la red 15–30 segundos. Si la placa no vuelve, hace rollback solo.
@@ -126,9 +131,9 @@ La autenticación es cookie `HttpOnly`/`SameSite`, sesión de 12 h en memoria, h
 
 Ya está probado el camino completo desde un **cliente real** (la notebook, y el lease del teléfono aparece en el AP), así que lo que estaba abierto se cerró:
 
-- ✅ DNS desde el AP (bug de `port=0`, ver [hallazgo 12](docs/05-hallazgos-y-problemas.md#12-port0-en-dnsmasq-con-barras-y-sin-internet)).
-- ✅ Notebook cambiando sola al repetidor de 5 GHz (se quitó el anclaje que la había dejado en el router, ver [hallazgo 13](docs/05-hallazgos-y-problemas.md#13-el-bssid-anclado-en-la-notebook-la-mandaba-a-la-red-lenta)).
-- ✅ Latencia en 5 GHz: 34–38 ms contra el router en 114–281 ms.
+- DNS desde el AP (bug de `port=0`, ver [hallazgo 12](docs/05-hallazgos-y-problemas.md#12-port0-en-dnsmasq-con-barras-y-sin-internet)).
+- Notebook cambiando sola al repetidor de 5 GHz (se quitó el anclaje que la había dejado en el router, ver [hallazgo 13](docs/05-hallazgos-y-problemas.md#13-el-bssid-anclado-en-la-notebook-la-mandaba-a-la-red-lenta)).
+- Latencia en 5 GHz: 34–38 ms contra el router en 114–281 ms.
 
 Pendiente real, en orden:
 
@@ -143,14 +148,18 @@ Por el arranque por niveles, **el cable TTL ya no es obligatorio para el día a 
 ## Archivos
 
 ```
-opi-serial.py    daemon: posee el puerto serie y graba todo lo que llega
-opi-ctl.py       cliente del daemon (enviar, ver logs, estado)
-opi-expect.py    Mandar comandos y esperar su resultado de verdad
-opi.sh           atajo: ./opi.sh "uname -r"
-opi-login.sh     login por turnos, probando usuario/clave
-comandos.txt     notas personales
-scripts/         espejo de conectar-wifi.sh e iniciar-hotspot.sh (deploy)
-docs/            documentación
+README-ESTABLE.md   lo fijo: puertas, reglas y coordenadas que no cambian
+README-DEPLOY.md    cómo llevar cambios a la placa, comprobarlos y revertir
+comandos.txt        referencia rápida de comandos
+opi-serial.py       daemon: posee el puerto serie y graba todo lo que llega
+opi-ctl.py          cliente del daemon (enviar, ver logs, estado)
+opi-expect.py       mandar comandos y esperar su resultado de verdad
+opi.sh              atajo: ./opi.sh "uname -r"
+opi-login.sh        login por turnos, probando usuario/clave
+scripts/            espejo de conectar-wifi.sh e iniciar-hotspot.sh (deploy)
+web/                backend Go (internal/) + frontend ES6 + desplegar.sh
+taller-web/         mock de diseño con Node (no se despliega a la placa)
+docs/               documentación (00 mapa … 06 mantenimiento)
 ```
 
 Los logs de la sesión viven en `/tmp/opencode/`:
@@ -164,35 +173,36 @@ Los logs de la sesión viven en `/tmp/opencode/`:
 
 ---
 
-## Refactor backend (actual)
-
-El backend Go se ha modularizado en `internal/`:
+## Backend Go (estructura actual)
 
 ```
 web/backend/
-├── main.go                    # Entry point (router + static files)
-├── go.mod                     # module repetidor
+├── main.go                 # Arranque: rutas del mux, middleware y archivos estáticos
+├── go.mod                  # module repetidor (go 1.21)
 ├── internal/
-│   ├── config/               # Lectura/escritura configs (KV, redes, modo)
-│   ├── models/               # Estructuras de datos (JSON API)
-│   ├── service/              # Lógica SO (iw, ip, systemctl, ping)
-│   └── handlers/             # HTTP handlers modulares
-│       ├── auth.go           # Login, sesión, rate-limit
-│       ├── handlers.go       # Status, modo, modo-indep
-│       ├── redes.go          # CRUD redes, escaneo
-│       ├── terminal.go       # Terminal, comandos, logs, hardware
-│       └── auth.go           # Sesiones, login, rate-limit
-├── go.mod
-└── repeter                    # Binario ARM64 compilado
+│   ├── auth/               # Sesiones, hash SHA-256, rate-limit, middleware RequiereAuth
+│   ├── config/             # Lectura/escritura de modo.conf, redes.conf, independiente.conf
+│   ├── models/             # Estructuras del contrato JSON (referencia del API)
+│   ├── service/            # Lógica de sistema: iw, ip, ping, diagnóstico, calidad del AP
+│   └── handlers/           # HTTP:
+│       ├── handlers.go       #   /api/status, /api/modo, /api/modo-indep
+│       ├── redes.go          #   /api/redes (CRUD) y /api/escanear
+│       ├── terminal.go       #   comandos de lista blanca, logs, hardware, índice
+│       └── auth.go           #   /api/login, /api/logout, /api/session
+├── README-API.md           # Contrato de la API
+└── repeter                 # Binario ARM64 compilado
 ```
 
-Despliegue:
+Compilar y desplegar (ver `README-DEPLOY.md`):
+
 ```bash
-cd web
-export SSHPASS='clave_ssh'
-./desplegar.sh          # Compila ARM64 + sube + reinicia
-./desplegar.sh solo     # Solo sube binario ya compilado
+./web/desplegar.sh          # compila en la lap (arm64) y sube todo
+./web/desplegar.sh solo     # solo sube el binario ya compilado
+./web/desplegar.sh placa    # compila en la propia placa (usa el go de la placa)
 ```
+
+También hay Go 1.27 instalado en la placa (ver `docs/06-mantenimiento-del-sistema.md`),
+así que el backend se puede recompilar sin la laptop.
 
 ---
 

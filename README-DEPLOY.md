@@ -13,9 +13,10 @@ adaptar el panel del taller (`taller-web/`) a producción.
 
 | Ruta en la placa | Qué es |
 | --- | --- |
-| `/opt/orangepi-repeter/webui/frontend/index.html` | HTML/CSS/JS servido desde `/` |
-| `/opt/orangepi-repeter/webui/backend/main.go` | Fuente de la API |
-| `/opt/orangepi-repeter/webui/backend/repeter` | Binario aarch64 compilado |
+| `/opt/orangepi-repeter/webui/frontend/` | Todo el frontend: `index.html`, `styles.css` y los módulos `app.js api.js ui.js dial.js network.js redes.js`, servidos desde `/static/` |
+| `/opt/orangepi-repeter/webui/frontend/repeter` | Copia del binario: se sirve como `/static/repeter` (canal de recuperación si backend y SSH no responden) |
+| `/opt/orangepi-repeter/webui/backend/repeter` | Binario aarch64 que corre (servicio `orangepi-webui`) |
+| `/opt/orangepi-repeter/webui/backend/{main.go,go.mod,internal/}` | Fuente de la API (permite compilar en la propia placa) |
 | `/opt/orangepi-repeter/webui/backend/README-API.md` | Contrato de la API |
 | `/opt/orangepi-repeter/configs/webauth.conf` | Hash SHA-256 de la clave (permisos `600`) |
 | `/opt/orangepi-repeter/configs/modo.conf` | Modo y banda actuales |
@@ -30,29 +31,31 @@ porque ejecuta `iw`, `iptables`, `systemctl` y compañía.
 
 ## 2. Desplegar
 
-`web/desplegar.sh` compila el backend para arm64, respalda lo que hay en la
-placa, sube los archivos y reinicia el servicio.
+`web/desplegar.sh` compila el backend, respalda lo que hay en la placa, sube
+los archivos (con `rsync`) y reinicia el servicio.
 
 ```bash
 export SSHPASS='tu clave de ssh'      # si no la tenés en el entorno
 cd "/home/josecri-24/repetidor de internet"
-./web/desplegar.sh                    # compila y sube
-./web/desplegar.sh solo               # sube el binario que ya existe, sin recompilar
+./web/desplegar.sh                    # compila en la lap (arm64) y sube todo
+./web/desplegar.sh solo               # sube sin recompilar (usa backend/repeter ya compilado)
+./web/desplegar.sh placa              # compila EN la placa con su propio Go
 ```
 
 Qué hace, en orden:
 
-1. Compila `backend/main.go` con `GOOS=linux GOARCH=arm64 CGO_ENABLED=0` y
-   deja el binario en `backend/repeter`.
-2. Crea `/opt/orangepi-repeter/backup-deploy-AAAAMMDD-HHMMSS/` y copia ahí el
-   `index.html`, el `main.go`, el `repeter` y el `README-API.md` actuales.
-3. Sube los archivos a `/tmp/` en la placa.
-4. Los instala con `install -m 0644` (el binario, `0755`) y corre
-   `systemctl restart orangepi-webui`.
+1. Compila `backend/` con `GOOS=linux GOARCH=arm64 CGO_ENABLED=0` (o usa Go de
+   la placa en el modo `placa`, que además corre `go vet` allí).
+2. Crea `/opt/orangepi-repeter/backup-deploy-AAAAMMDD-HHMMSS/` con copia
+   completa de `frontend/` y `backend/` tal como están en ese momento.
+3. Sube frontend y backend (fuente incluida) a `/tmp/` con `rsync --delete`.
+4. Instala con permisos, copia el binario a `backend/repeter` **y** a
+   `frontend/repeter`, y corre `systemctl restart orangepi-webui`.
 
-Requisitos: `go` para compilar y `sshpass` para la conexión. Editar siempre
-`web/frontend/index.html` y `web/backend/main.go` **en el repo**, nunca
-directo en la placa.
+Requisitos: `go` (salvo en modo `solo`), `rsync` y `sshpass`. La IP de la placa
+está en `HOST` dentro del script (hoy `jose@192.168.0.8`, DHCP — si cambia,
+sobreescribir con `HOST=jose@<ip-nueva> ./web/desplegar.sh`). Editar siempre en
+el repo, **nunca directo en la placa**.
 
 ---
 
@@ -115,7 +118,8 @@ en realidad no se pudo medir. Por eso `consumo` y `snr` salen vacíos a propósi
 
 Es lo que hace que la web sirva de algo cuando algo no anda. El caso real: la
 placa se avería, la laptop está en la red del router, y **sin uplink la placa no
-tiene `192.168.0.19`** — esa dirección se la asignaba el router. La única red
+tiene la IP del uplink** — esa dirección se la asigna el router por DHCP (hoy
+`192.168.0.8`, antes `192.168.0.19`). La única red
 desde la que se sigue viendo la web es la del punto de acceso, así que el panel
 tiene que decir por dónde entrar antes de explicar nada más.
 
@@ -189,14 +193,15 @@ systemctl is-active orangepi-webui
 # ¿qué dice si algo se rompió?
 journalctl -u orangepi-webui -n 40 --no-pager
 
-# API, con sesión
-curl -i -c /tmp/ck.txt -X POST http://192.168.0.19:8080/api/login \
+# API, con sesión (IP del uplink: la asigna DHCP; ver al inicio)
+IP=192.168.0.8
+curl -i -c /tmp/ck.txt -X POST http://$IP:8080/api/login \
   -H 'Content-Type: application/json' -d '{"password":"tu clave"}'
-curl -b /tmp/ck.txt http://192.168.0.19:8080/api/status | head -c 400
+curl -b /tmp/ck.txt http://$IP:8080/api/status | head -c 400
 ```
 
 En la placa, `salud.web` debería quedar `ok` y la web abrir en
-`http://192.168.0.19:8080`, o en `http://10.42.0.1:8080` desde el AP cuando no
+`http://<ip-uplink>:8080`, o en `http://10.42.0.1:8080` desde el AP cuando no
 hay subida.
 
 ### Redes del router: nueva UI
@@ -238,7 +243,7 @@ systemctl is-enabled orangepi-webui orangepi-repeter
 
 # Con el servicio del repetidor parado, la web sigue respondiendo
 sudo systemctl stop orangepi-repeter
-curl -s -o /dev/null -w '%{http_code}\n' http://192.168.0.19:8080/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
 sudo systemctl start orangepi-repeter
 ```
 
@@ -259,14 +264,23 @@ funcionaba".
 
 ## 6. Rollback
 
-`desplegar.sh` deja un respaldo por despliegue. Para volver atrás:
+`desplegar.sh` deja un respaldo completo (`frontend/` y `backend/`) por
+despliegue. Para volver atrás:
 
 ```bash
 B=/opt/orangepi-repeter/backup-deploy-AAAAMMDD-HHMMSS   # el que quieras
-sudo install -m 0644 $B/index.html /opt/orangepi-repeter/webui/frontend/index.html
-sudo install -m 0644 $B/main.go $B/README-API.md /opt/orangepi-repeter/webui/backend/
-sudo install -m 0755 $B/repeter /opt/orangepi-repeter/webui/backend/repeter
+sudo rsync -a --delete $B/frontend/ /opt/orangepi-repeter/webui/frontend/
+sudo rsync -a --delete $B/backend/  /opt/orangepi-repeter/webui/backend/
 sudo systemctl restart orangepi-webui
+```
+
+Si el binario nuevo ni siquiera arranca, hay un último canal: la copia
+`frontend/repeter` se sirve como `http://<ip>:8080/static/repeter`, así que el
+binario anterior se puede bajar desde la web y reinstalar sin SSH:
+
+```bash
+# desde la red del AP (la única que responde si el backend cayó con la subida):
+curl -o repeter http://10.42.0.1:8080/static/repeter
 ```
 
 Si ni el backend ni el cable serial responden, el cable TTL es el acceso de

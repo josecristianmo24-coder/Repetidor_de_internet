@@ -22,7 +22,7 @@ encargan de todo; esta página describe cómo quedó configurado.
    ┌──────────────────────────┐
    │   Orange Pi Zero 3       │
    │                          │
-   │  wlx000c43af05e7  RT3070  → subida 2.4 GHz ── 192.168.0.19/24
+   │  wlx000c43af05e7  RT3070  → subida 2.4 GHz ── 192.168.0.x/24 (DHCP)
    │        │                 │
    │        │  ip_forward + MASQUERADE
    │        │                 │
@@ -72,6 +72,11 @@ wlxccbabd6ea9e9   DOWN libre / repuesto (TP-Link RTL8192EU)
 end0              DOWN Ethernet sin uso
 ```
 
+> Nota 2026-10-02: la banda y el canal del AP **los decide `modo.conf`** y
+> cambian desde la web; hoy la placa opera en 2.4 GHz canal 11. La IP del
+> uplink es DHCP: el `.19` de arriba era válido ese día, ahora es `192.168.0.8`
+> y volverá a cambiar. Lo fijo es `10.42.0.1`.
+
 La subida trae dos redes guardadas en `wpa_supplicant`: `ARRIS-72F2` (con `bssid`
 fijado al router) y `UNET-PARRA` de respaldo.
 
@@ -104,11 +109,11 @@ Resultado, visto desde la notebook:
 | | |
 | --- | --- |
 | Red de origen | `192.168.0.0/24`, gateway `192.168.0.1` |
-| Orange Pi en la red de origen | `192.168.0.19` |
+| Orange Pi en la red de origen | `192.168.0.8` (DHCP; puede cambiar) |
 | Red del AP | `10.42.0.0/24` |
 | Orange Pi en la red del AP | `10.42.0.1` |
 | DHCP para clientes | `10.42.0.10` – `10.42.0.254` |
-| Web UI | `http://192.168.0.19:8080` |
+| Web UI | `http://<ip-uplink>:8080` y `http://10.42.0.1:8080` |
 
 ## Servicio
 

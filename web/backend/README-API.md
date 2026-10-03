@@ -6,11 +6,51 @@ web UI (`frontend/`) y una API REST para ver estado y aplicar configuración.
 Compilado en el repo y subido con `web/desplegar.sh` (arm64):
 
 ```bash
-cd backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter main.go
+cd web/backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter .
+# o directamente en la placa:  ./web/desplegar.sh placa
 ```
 
 Ejecutar: `systemctl restart orangepi-webui` (corre como root, porque ejecuta
 `iw`, `iptables`, `systemctl`, etc.).
+
+---
+
+## Arquitectura
+
+```
+web/backend/
+├── main.go              # Arranque: monta el mux, rutas y /static/; nada de lógica
+├── go.mod               # module repetidor (go 1.21)
+└── internal/
+    ├── auth/            # Sesiones (cookie HttpOnly), hash SHA-256 de webauth.conf,
+    │                    # rate-limit de login, middleware RequiereAuth
+    ├── config/          # Lectura/escritura de modo.conf, redes.conf,
+    │                    # independiente.conf (con respaldo y escritura atómica)
+    ├── models/          # Structs del contrato JSON (referencia; el servicio hoy
+    │                    # responde con mapas, verificar contra este archivo)
+    ├── service/         # Lógica de sistema: iw/ip/systemctl/ping, Estado(),
+    │                    # Diagnostico(), APCalidad(), Run() con timeout
+    └── handlers/        # HTTP por tema:
+        ├── handlers.go    #   /api/status, /api/modo, /api/modo-indep
+        ├── redes.go       #   /api/redes (alta/baja), /api/escanear
+        ├── terminal.go    #   /api/comandos, /api/comando, /api/logs,
+        │                  #   /api/hardware, /api/reiniciar, índice /
+        └── auth.go        #   /api/login, /api/logout, /api/session
+```
+
+Reglas del diseño:
+
+- **`main.go` solo enruta.** Toda lógica vive en `internal/`; el middleware de
+  autenticación se aplica ruta por ruta en `main.go`.
+- **Método HTTP validado.** Las rutas con GET y POST usan `porMetodo(...)`;
+  cualquier otro método responde `405`. `/api/comando` y `/api/reiniciar` son
+  POST-only (un GET accidental no debe ejecutar nada).
+- **El backend nunca ejecuta los scripts de red.** Solo lee estado, aplica
+  configuraciones de archivo y reinicia servicios puntuales; N2/N3 son de los
+  scripts en `/opt/orangepi-repeter/scripts/`.
+- **Compilar en la placa es válido**: `desplegar.sh placa` sube el fuente
+  (`main.go`, `go.mod`, `internal/`) y compila allí con Go 1.27
+  (ver `docs/06-mantenimiento-del-sistema.md`).
 
 ---
 
@@ -38,7 +78,7 @@ Sesión de 12 h en memoria (se pierde al reiniciar el proceso), cookie
 
 ```json
 {
-  "uplink":   {"ssid":"ARRIS-72F2","bssid":"38:4c:90:d3:72:f0","senal":"-65 dBm","canal":6,"frecuencia":"2437 MHz","ip":"192.168.0.19/24","gateway":"192.168.0.1"},
+  "uplink":   {"ssid":"ARRIS-72F2","bssid":"38:4c:90:d3:72:f0","senal":"-65 dBm","canal":6,"frecuencia":"2437 MHz","ip":"192.168.0.8/24","gateway":"192.168.0.1"},
   "ap":       {"ssid":"ARRIS-72F2 2DO PISO","bssid":"94:23:72:0f:22:62","banda":"5 GHz","canal":36,"frecuencia":"5180 MHz","ip":"10.42.0.1/24","seguridad":"WPA2/PSK"},
   "modo":     "ssid_indep",
   "banda":    "5g",
@@ -71,8 +111,9 @@ Sesión de 12 h en memoria (se pierde al reiniciar el proceso), cookie
 
 Bloque que se agregó para que la web sirva de diagnóstico cuando algo no anda,
 que es el caso de uso real: la placa se avería, la laptop está en la red del
-router, y sin uplink la placa **no tiene** `192.168.0.19` (esa dirección se la
-asignaba el router). La única red desde la que se sigue viendo la web es la del
+router, y sin uplink la placa **pierde la IP del uplink** (se la da el router
+por DHCP; hoy `192.168.0.8`, antes `192.168.0.19`). La única red desde la que se
+sigue viendo la web es la del
 punto de acceso, así que el panel tiene que decir por dónde entrar antes de
 explicar nada más.
 
@@ -247,9 +288,10 @@ un problema de verdad.
 
 | Archivo | Qué es |
 | --- | --- |
-| `/opt/orangepi-repeter/webui/backend/main.go` | Fuente (editar acá o en el repo de la laptop) |
+| `/opt/orangepi-repeter/webui/backend/{main.go,go.mod,internal/}` | Fuente de la API (se sube con `desplegar.sh`; sirve para compilar en la placa) |
 | `/opt/orangepi-repeter/webui/backend/repeter` | Binario aarch64 compilado |
-| `/opt/orangepi-repeter/webui/frontend/` | HTML/CSS/JS servidos desde `/` |
+| `/opt/orangepi-repeter/webui/frontend/` | `index.html`, `styles.css` y módulos ES6 servidos desde `/` y `/static/` |
+| `/opt/orangepi-repeter/webui/frontend/repeter` | Copia del binario servida como `/static/repeter` (recuperación) |
 | `/opt/orangepi-repeter/configs/webauth.conf` | Hash SHA-256 del login |
 | `/opt/orangepi-repeter/configs/modo.conf` | Modo y banda actuales (`modo=...`, `banda=...`). Los valores con espacios se escriben entre comillas (ver hallazgo 16) |
 | `/opt/orangepi-repeter/configs/redes.conf` | Redes del router (`SSID\|CLAVE\|BSSID`). La web la gestiona; los respaldos son `redes.conf.bak-<sello>` |

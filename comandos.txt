@@ -1,23 +1,48 @@
- para entrar al seria, solo sirve si esta conectado el tll a la lap
+REFERENCIA RÁPIDA — repetidor Orange Pi Zero 3
+(detalle en README-ESTABLE.md y docs/00-mapa-de-navegacion.md)
 
-  Continue  opencode -s ses_f1b5998e6ffeCCfgtUT82b5GXa
+== ENTRAR A LA PLACA ==
+web:     http://10.42.0.1:8080  (siempre)   o   http://<ip-uplink>:8080
+         clave de la web: josecri.24
+ssh:     sshpass -e ssh jose@192.168.0.8     (SSHPASS=josecri.24; IP por DHCP)
+serial:  nohup python3 opi-serial.py >/tmp/opencode/opi-daemon.err 2>&1 &
+         ./opi.sh "comando"                  (38400 baud; login jose/josecri.24)
+         pantalla directa: sudo screen /dev/ttyUSB0 38400
 
-  ejemplo:=== 
-  backend/
-├── cmd/
-│   └── server/
-│       └── main.go          # Punto de entrada: inicializa dependencias y arranca el servidor (:8080)
-├── internal/
-│   ├── auth/                # Gestión de sesiones, cookies y validación de hash SHA-256
-│   ├── config/              # Lectura/escritura atómica de archivos (modo.conf, redes.conf)
-│   ├── handlers/            # Controladores HTTP de la API REST y archivos estáticos
-│   ├── models/              # Estructuras de datos (structs para estado, redes, modo, etc.)
-│   └── service/             # Lógica de negocio y ejecución segura de comandos del sistema
-├── frontend/                # Archivos estáticos de la interfaz web
-├── go.mod
-└── go.sum
+== ESTADO RÁPIDO ==
+./opi.sh "systemctl is-active orangepi-repeter orangepi-webui"
+./opi.sh "sudo iw dev wlan0 info; sudo iw dev wlx000c43af05e7 link"
+./opi.sh "ip -4 addr show wlx000c43af05e7 | grep inet"
+journalctl -u orangepi-repeter -n 40 --no-pager
+journalctl -u orangepi-webui  -n 40 --no-pager
 
-=====
-                               opencode -s ses_f1b5998e6ffeCCfgtUT82b5GXa
+== DESPLEGAR (desde el repo) ==
+./web/desplegar.sh          compila arm64 en la lap + sube todo + reinicia
+./web/desplegar.sh solo     sube sin recompilar
+./web/desplegar.sh placa    compila EN la placa (Go 1.27 ya instalado allí)
+si cambia la IP:  HOST=jose@<ip-nueva> ./web/desplegar.sh
 
-                               opencode -s ses_f0615b8d8ffemaRq25KI0EeHfb
+== API DE PRUEBA (con sesión) ==
+IP=192.168.0.8
+curl -s -c /tmp/ck -X POST -H 'Content-Type: application/json' \
+     -d '{"password":"josecri.24"}' http://$IP:8080/api/login
+curl -s -b /tmp/ck http://$IP:8080/api/status | head -c 300
+curl -s -b /tmp/ck http://$IP:8080/api/redes
+curl -s -b /tmp/ck http://$IP:8080/api/escanear | head -c 300
+
+== COMPILAR EL BACKEND ==
+en la lap:   cd web/backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter .
+en la placa: cd /opt/orangepi-repeter/webui/backend && sudo -i go build -o repeter .   (ver docs/06)
+calidad:     gofmt -l . ; go vet ./...
+
+== CONFIGURACIÓN (en la placa) ==
+/opt/orangepi-repeter/configs/redes.conf     SSID|CLAVE|BSSID  (permisos 600)
+/opt/orangepi-repeter/configs/modo.conf      modo=... banda=...
+journalctl -u orangepi-repeter               log de arranque N2/N3
+/var/log/repetidor.log                       avisos y OK del AP
+
+== EMERGENCIA ==
+sin uplink:  la web sigue en http://10.42.0.1:8080 (es la puerta de recuperación)
+web caída:   systemctl restart orangepi-webui   (por SSH o serial)
+si nada responde: cable TTL, 38400 — ver docs/01-placa-y-consola.md
+rollback:    respaldos en /opt/orangepi-repeter/backup-deploy-<fecha>/ (ver README-DEPLOY.md)

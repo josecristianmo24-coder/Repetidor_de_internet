@@ -231,7 +231,7 @@ uno inventado. El mismo razonamiento aplica a `snr`: va en `null`, no en 0.
 
 ### Verificación en la placa
 
-Con la sesión iniciada, `curl -b <cookie> http://192.168.0.19:8080/api/status`
+Con la sesión iniciada, `curl -b <cookie> http://<ip-uplink>:8080/api/status`
 devuelve `ap_calidad` poblado y `salud.latencia_ms` con un número real. Además
 se ejecutó el JS de producción (`web/frontend/index.html`) contra la API real de
 la placa en un `vm` de Node: las cuatro fichas se pintan, la aguja del dial
@@ -240,7 +240,7 @@ coincide con el número escrito y el detalle de clientes cuadra con la API.
 ## `diagnostico`: la web como puerta de entrada
 
 La avería de fondo: cuando la placa no logra asociarse al router, **pierde
-`192.168.0.19`**, porque esa dirección se la daba el router. La laptop, que está
+la IP del uplink** (se la da el router por DHCP). La laptop, que está
 en la red de casa, ya no la alcanza. Lo único que sigue respondiendo es la red
 del punto de acceso, o sea que sin uplink la web se ve entrando por
 `10.42.0.1:8080`. Por eso el panel tiene que decir por dónde entrar antes de

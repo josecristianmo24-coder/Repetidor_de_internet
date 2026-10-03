@@ -3,58 +3,71 @@
 # el servicio web. Respald lo actual en la placa antes de pisarlo.
 #
 # Uso:
-#   ./web/desplegar.sh        compila el backend (arm64) y sube todo
+#   ./web/desplegar.sh        compila el backend (arm64) en la lap y sube todo
 #   ./web/desplegar.sh solo   NO recompila: sube el repeter que ya exista
+#   ./web/desplegar.sh placa  compila EN la placa (usa el go de la placa)
 #
-# Requiere: go (para compilar) y sshpass. Password de SSH de la placa en SSHPASS.
-# La IP de la placa es la que le asigna el router por DHCP; si cambia,
-# verifícala con:  ip -4 addr show wlx000c43af05e7   (sobre la placa, por serial)
+# Requiere: go (para compilar), rsync y sshpass. Clave SSH en SSHPASS.
+# La IP de la placa la asigna el router por DHCP; si cambia, verifícala con
+#   ip -4 addr show wlx000c43af05e7
+# o mirando la web desde el AP (http://10.42.0.1:8080 → Sistema → Direcciones).
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 HOST="${HOST:-jose@192.168.0.8}"
 REMOTE=/opt/orangepi-repeter
 export SSHPASS="${SSHPASS:-josecri.24}"
 TS=$(date +%Y%m%d-%H%M%S)
+SSH_CMD=(sshpass -e ssh -o StrictHostKeyChecking=no "$HOST")
+SCP_CMD=(sshpass -e scp -o StrictHostKeyChecking=no)
+RSYNC_RSH="sshpass -e ssh -o StrictHostKeyChecking=no"
 
 cd "$DIR"
 
-if [ "${1:-}" != "solo" ]; then
-  echo "== compilando backend para arm64 =="
+MODO="${1:-lap}"
+
+if [ "$MODO" != "placa" ] && [ "$MODO" != "solo" ]; then
+  echo "== compilando backend para arm64 (en la lap) =="
   ( cd backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter . )
 fi
 
 echo "== respaldando lo actual en la placa =="
-sshpass -e ssh -o StrictHostKeyChecking=no "$HOST" \
+"${SSH_CMD[@]}" \
   "sudo mkdir -p $REMOTE/backup-deploy-$TS && \
-   sudo cp -a $REMOTE/webui/frontend/index.html $REMOTE/webui/backend/main.go \
-              $REMOTE/webui/backend/repeter $REMOTE/webui/backend/README-API.md \
-              $REMOTE/backup-deploy-$TS/ 2>/dev/null; echo respaldo-en-$TS"
+   sudo cp -a $REMOTE/webui/frontend $REMOTE/backup-deploy-$TS/frontend && \
+   sudo cp -a $REMOTE/webui/backend $REMOTE/backup-deploy-$TS/backend && \
+   echo respaldo-en-$TS"
 
 echo "== subiendo archivos =="
-sshpass -e scp -o StrictHostKeyChecking=no frontend/index.html "$HOST:/tmp/w-index.html"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/styles.css "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/app.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/dial.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/api.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/ui.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/network.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no frontend/redes.js "$HOST:/tmp/"
-sshpass -e scp -o StrictHostKeyChecking=no backend/main.go backend/README-API.md backend/repeter \
-  "$HOST:/tmp/"
+rsync -a --delete --exclude repeter \
+  -e "$RSYNC_RSH" frontend/ "$HOST:/tmp/frontend-src/"
+rsync -a --delete --exclude repeter --exclude '*.bak*' \
+  -e "$RSYNC_RSH" backend/ "$HOST:/tmp/backend-src/"
+if [ "$MODO" != "placa" ]; then
+  "${SCP_CMD[@]}" backend/repeter "$HOST:/tmp/repeter"
+fi
 
 echo "== instalando =="
-sshpass -e ssh -o StrictHostKeyChecking=no "$HOST" \
-  "sudo install -m 0644 /tmp/w-index.html $REMOTE/webui/frontend/index.html && \
-   sudo install -m 0644 /tmp/styles.css $REMOTE/webui/frontend/styles.css && \
-   sudo install -m 0644 /tmp/app.js $REMOTE/webui/frontend/app.js && \
-   sudo install -m 0644 /tmp/dial.js $REMOTE/webui/frontend/dial.js && \
-   sudo install -m 0644 /tmp/api.js $REMOTE/webui/frontend/api.js && \
-   sudo install -m 0644 /tmp/ui.js $REMOTE/webui/frontend/ui.js && \
-   sudo install -m 0644 /tmp/network.js $REMOTE/webui/frontend/network.js && \
-   sudo install -m 0644 /tmp/redes.js $REMOTE/webui/frontend/redes.js && \
-   sudo install -m 0644 /tmp/main.go /tmp/README-API.md $REMOTE/webui/backend/ && \
-   sudo install -m 0755 /tmp/repeter $REMOTE/webui/backend/repeter && \
-   sudo install -m 0644 /tmp/repeter $REMOTE/webui/frontend/repeter && \
-   sudo systemctl restart orangepi-webui && sleep 2 && \
+if [ "$MODO" = "placa" ]; then
+  echo "-- compilando en la placa --"
+  "${SSH_CMD[@]}" \
+    "set -e
+     rm -rf /tmp/backend-build
+     cp -r /tmp/backend-src /tmp/backend-build
+     cd /tmp/backend-build
+     go vet ./... && go build -o repeter .
+     cp repeter /tmp/repeter
+     echo build-ok"
+fi
+"${SSH_CMD[@]}" \
+  "set -e
+   sudo rsync -a --delete --exclude repeter /tmp/frontend-src/ $REMOTE/webui/frontend/
+   sudo install -m 0644 /tmp/backend-src/main.go /tmp/backend-src/go.mod \
+        $REMOTE/webui/backend/
+   sudo rsync -a --delete /tmp/backend-src/internal/ $REMOTE/webui/backend/internal/
+   sudo install -m 0644 /tmp/backend-src/README-API.md $REMOTE/webui/backend/
+   sudo install -m 0755 /tmp/repeter $REMOTE/webui/backend/repeter
+   sudo install -m 0644 /tmp/repeter $REMOTE/webui/frontend/repeter
+   sudo systemctl restart orangepi-webui
+   sleep 2
    echo \"servicio: \$(systemctl is-active orangepi-webui)\""
 echo "== listo. Web en http://${HOST#*@}:8080 (o en la red del AP: http://10.42.0.1:8080) =="
