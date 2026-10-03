@@ -1,15 +1,17 @@
 #!/bin/bash
 # Despliega lo editado en web/ (frontend + backend) a la Orange Pi y reinicia
-# el servicio web. Respaldal lo actual en la placa antes de pisarlo.
+# el servicio web. Respald lo actual en la placa antes de pisarlo.
 #
 # Uso:
 #   ./web/desplegar.sh        compila el backend (arm64) y sube todo
 #   ./web/desplegar.sh solo   NO recompila: sube el repeter que ya exista
 #
 # Requiere: go (para compilar) y sshpass. Password de SSH de la placa en SSHPASS.
+# La IP de la placa es la que le asigna el router por DHCP; si cambia,
+# verifícala con:  ip -4 addr show wlx000c43af05e7   (sobre la placa, por serial)
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
-HOST=jose@192.168.0.19
+HOST="${HOST:-jose@192.168.0.8}"
 REMOTE=/opt/orangepi-repeter
 export SSHPASS="${SSHPASS:-josecri.24}"
 TS=$(date +%Y%m%d-%H%M%S)
@@ -18,7 +20,7 @@ cd "$DIR"
 
 if [ "${1:-}" != "solo" ]; then
   echo "== compilando backend para arm64 =="
-  ( cd backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter main.go )
+  ( cd backend && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o repeter . )
 fi
 
 echo "== respaldando lo actual en la placa =="
@@ -52,6 +54,7 @@ sshpass -e ssh -o StrictHostKeyChecking=no "$HOST" \
    sudo install -m 0644 /tmp/redes.js $REMOTE/webui/frontend/redes.js && \
    sudo install -m 0644 /tmp/main.go /tmp/README-API.md $REMOTE/webui/backend/ && \
    sudo install -m 0755 /tmp/repeter $REMOTE/webui/backend/repeter && \
+   sudo install -m 0644 /tmp/repeter $REMOTE/webui/frontend/repeter && \
    sudo systemctl restart orangepi-webui && sleep 2 && \
    echo \"servicio: \$(systemctl is-active orangepi-webui)\""
-echo "== listo. Web en http://192.168.0.19:8080 =="
+echo "== listo. Web en http://${HOST#*@}:8080 (o en la red del AP: http://10.42.0.1:8080) =="
