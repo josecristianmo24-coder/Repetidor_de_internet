@@ -325,3 +325,28 @@ emergencia. Ver `docs/00-mapa-de-navegacion.md`.
 - **No romper la cadena de arranque por niveles.** El AP y la web tienen que
   salir siempre, haya o no red raíz. Un cambio en el backend que dependa de la
   subida rompe la red de configuración y deja la placa inalcanzable.
+
+---
+
+## 8. Flujo GitHub → placa
+
+El repo es la fuente de verdad. Se edita en la laptop o en GitHub, se hace
+commit/push, y la placa aplica **solo cuando se decide**:
+
+```bash
+# en la laptop
+git add -A && git commit -m "..." && git push
+
+# en la placa (por serie o SSH)
+sudo /opt/orangepi-repeter/scripts/actualizar-desde-github.sh check
+sudo /opt/orangepi-repeter/scripts/actualizar-desde-github.sh apply
+```
+
+- Clon en la placa: `/home/jose/Repetidor_de_internet`.
+- Credenciales de Git en la placa: `/home/jose/.git-credentials` (modo 600,
+  **fuera del repo**).
+- `check` solo hace `git pull` y reporta la versión; no toca servicios.
+- `apply` respalda `/opt/orangepi-repeter` en `backups/actualiza-<fecha>/`,
+  sincroniza `scripts/` y `webui/`, compila el backend en la placa y reinicia
+  `orangepi-repeter` y `orangepi-webui`. **No toca `configs/`** (redes,
+  modo, hostapd, webauth).

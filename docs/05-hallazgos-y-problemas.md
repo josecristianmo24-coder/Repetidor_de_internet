@@ -1342,6 +1342,28 @@ desde el backup y se reaplicó: vuelta a `10.42.0.1/24`, `routable (configured)`
 
 ---
 
+## 37. Servicio caído tras actualizar desde GitHub: scripts sin permiso de ejecución
+
+**Método:** observación → causa → corrección → verificación con vigencia.
+
+**Observación (2026-12-05 19:40 CST):** `orangepi-repeter.service` en `failed`;
+journal: `Failed to locate executable /opt/orangepi-repeter/scripts/conectar-wifi.sh:
+Permission denied` y `status=203/EXEC`. El updater GitHub había hecho
+`rsync -a` desde el clon, y en el repo los scripts estaban en modo `644`
+(`-rw-r--r--`) porque se editaron con herramientas que no conservan el bit `+x`.
+
+**Causa:** systemd no puede ejecutar un script sin `x`; no era red ni configuración.
+
+**Corrección:** `chmod +x scripts/*.sh` en el repo (el modo viaja por Git),
+el updater ahora ejecuta `chmod 0755` tras sincronizar y hace `reset-failed`
+antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
+
+**Verificación:** tras `chmod` + `reset-failed` + `restart` en la placa:
+`orangepi-repeter` y `orangepi-webui` `active`, enlace a `ARRIS-72F2` ch11
+(-65 dBm, RX 1.0 Mbit/s, TX MCS7). Commit y push en el mismo flujo.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
@@ -1379,3 +1401,6 @@ Pasada del 4-dic-2026: rollback full al estado pre-watchdog: 300/300 pings sin
 pérdida (`33`).
 Pasada del 4-dic-2026: P2P desactivado, netwatch sin wpa y sin IPs fijas de red;\nch11 elegido por el usuario (`34`).
 Pasada del 4-dic-2026: IP del AP generada en /run desde modo.conf; A/B de subred\n10.42→10.43→10.42 con networkd routable (`35`).\nPasada del 5-dic-2026: clientes reales por hostapd_cli y velocidad negociada vs\nmedida diferenciada en el panel (`36`).
+
+Pasada del 5-dic-2026: updater GitHub con modos check/apply y scripts ejecutables;
+servicio recuperado (`37`).
