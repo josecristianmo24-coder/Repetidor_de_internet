@@ -34,7 +34,8 @@ sudo rsync -a --delete --exclude '*.bak*' "$SRC/scripts/" "$DST/scripts/"
 sudo bash -c "chmod 0755 $DST/scripts/*.sh"
 sudo rsync -a --delete --exclude '*.bak*' "$SRC/web/frontend/" "$DST/webui/frontend/"
 sudo rsync -a --exclude 'repeter' --exclude '*.bak*' "$SRC/web/backend/" "$DST/webui/backend/"
-(cd "$SRC/web/backend" && go build -buildvcs=false -o /tmp/repeter-build .) >>"$LOG" 2>&1
+mkdir -p /root/.cache/go-build
+(cd "$SRC/web/backend" && HOME=/root GOCACHE=/root/.cache/go-build go build -buildvcs=false -o /tmp/repeter-build .) >>"$LOG" 2>&1
 sudo install -m 0755 /tmp/repeter-build "$DST/webui/backend/repeter"
 sudo install -m 0644 /tmp/repeter-build "$DST/webui/frontend/repeter"
 rm -f /tmp/repeter-build
