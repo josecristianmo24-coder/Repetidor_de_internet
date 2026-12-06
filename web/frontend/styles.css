@@ -77,6 +77,9 @@ label.ch{display:block;font-size:13.5px;color:var(--dim);margin-bottom:6px}
 #side nav a.on{background:var(--brandb);color:var(--brand);box-shadow:inset 2px 0 0 var(--brand)}
 #side .pie{padding:12px 10px;border-top:1px solid var(--line)}
 #side .pie .s{font-size:12.5px;color:var(--dim2);padding:4px 8px;display:flex;align-items:center;gap:8px}
+#side .pie-btns{display:flex;gap:5px;margin-top:6px}
+#side .pie-btns button{flex:1 1 auto;padding:7px 6px;font-size:12.5px;text-align:center;white-space:nowrap}
+#side .pie .aviso{margin:8px 0 0;padding:8px 10px;font-size:12.5px;line-height:1.4}
 .punto{width:7px;height:7px;border-radius:50%;background:var(--dim2);flex-shrink:0}
 .punto.ok{background:var(--ok)} .punto.err{background:var(--err)} .punto.warn{background:var(--warn)}
 

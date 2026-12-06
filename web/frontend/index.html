@@ -36,14 +36,18 @@
     <b>Estado</b><a data-v="estado" class="on" href="#v-estado">Estado</a>
     <b>Punto de acceso</b><a data-v="ap" href="#v-ap">Punto de acceso</a>
     <b>Modo y banda</b><a data-v="modo" href="#v-modo">Modo y banda</a>
-    <b>Sistema</b><a data-v="sistema" href="#v-sistema">Sistema</a>
-    <a data-v="sistema" data-focus="rSsid" href="#v-sistema">Redes</a>
+    <b>Sistema</b><a data-v="redes" href="#v-redes">Redes</a>
     <b>Registro</b><a data-v="registro" href="#v-registro">Registro</a>
     <b>Consola</b><a data-v="consola" href="#v-consola">Consola</a>
   </nav>
   <div class="pie">
     <div class="s"><span class="punto ok" id="pt"></span><span id="ptTxt">—</span></div>
-    <button id="salir" style="width:100%;margin-top:6px">Salir</button>
+    <div class="pie-btns">
+      <button id="bSvc" type="button">Reiniciar</button>
+      <button id="bReb" type="button" class="p">Apagar</button>
+      <button id="salir" type="button">Salir</button>
+    </div>
+    <div id="avisoSvc" class="aviso"></div>
   </div>
 </aside>
 
@@ -225,7 +229,7 @@
     </section>
   </section>
 
-  <section class="vist" id="v-sistema">
+  <section class="vist" id="v-redes">
     <div class="cabecera"><h1>Sistema</h1></div>
 
     <h2 class="sep-t">Redes del router</h2>
@@ -245,15 +249,9 @@
       </div>
       <select id="rScanList" hidden style="width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);padding:10px 12px;border-radius:6px;font-size:15px"></select>
       <div id="redAviso" class="aviso" style="margin:0"></div>
-      <div class="dato" style="align-items:flex-start;border:0;padding-top:0"><span class="k" style="line-height:1.5">Al guardar o quitar una red, la placa busca el router otra vez: la salida a Internet se corta unos segundos y vuelve sola. La red del punto de acceso no se cae y esta página sigue abierta.</span></div>
+      <div class="dato" style="align-items:flex-start;border:0;padding-top:0"><span class="k" style="flex-shrink:1;white-space:normal;line-height:1.5">Al guardar o quitar una red, la placa busca el router otra vez: la salida a Internet se corta unos segundos y vuelve sola. La red del punto de acceso no se cae y esta página sigue abierta.</span></div>
     </div>
 
-    <h2 class="sep-t">Mantenimiento</h2>
-    <div class="datos">
-      <div class="dato" style="align-items:center"><span class="k">Reiniciar el servicio del repetidor. La red se interrumpirá entre 15 y 30 segundos; esta página permanecerá disponible.</span><button id="bSvc" style="flex-shrink:0">Reiniciar</button></div>
-      <div class="dato" style="align-items:center"><span class="k">Apagar y encender la placa. La placa volverá a funcionar en unos 40 segundos y esta página se interrumpirá.</span><button class="p" id="bReb" style="flex-shrink:0">Apagar</button></div>
-    </div>
-    <div id="avisoSvc" class="aviso" style="margin:14px 0 0"></div>
   </section>
 
   <section class="vist" id="v-registro">

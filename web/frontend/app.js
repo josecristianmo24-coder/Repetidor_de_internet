@@ -18,6 +18,7 @@ function fuera() {
   $('login').style.display = 'grid';
   if (reloj) { clearInterval(reloj); reloj = null }
   cancelarEspera();
+  av('avisoSvc', '');
   $('salida').style.display = 'none'; $('ver').style.display = 'none';
   ocultar();
 }

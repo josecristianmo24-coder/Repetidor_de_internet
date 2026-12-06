@@ -232,7 +232,7 @@ try {
 
   // ---------------------------------------------------------- fase C: navegación
   for (const a of navs) {
-    a.onclick();
+    a.onclick({ preventDefault() {} });
     const vista = el('v-' + a.dataset.v);
     const encendidas = vistas.filter(v => v.classList.contains('on'));
     ok(encendidas.length === 1 && encendidas[0] === vista, 'navegación a "' + a.dataset.v + '" enciende solo su vista');
