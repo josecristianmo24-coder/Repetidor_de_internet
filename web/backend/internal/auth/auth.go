@@ -26,21 +26,41 @@ var (
 	lim       = newLimiter()
 )
 
-type sesiones struct {
-	mu sync.Mutex
-	m  map[string]time.Time
+type sesion struct {
+	exp time.Time
+	ip  string
 }
 
-func newSesiones() *sesiones { return &sesiones{m: map[string]time.Time{}} }
+type sesiones struct {
+	mu sync.Mutex
+	m  map[string]sesion
+}
 
-func (s *sesiones) crear() string {
+func newSesiones() *sesiones { return &sesiones{m: map[string]sesion{}} }
+
+func (s *sesiones) crear(ip string) string {
 	b := make([]byte, 32)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		log.Printf("sesion: sin entropia disponible: %v", err)
+		return ""
+	}
 	tok := hex.EncodeToString(b)
 	s.mu.Lock()
-	s.m[tok] = time.Now().Add(sesionTTL)
+	s.m[tok] = sesion{exp: time.Now().Add(sesionTTL), ip: ip}
 	s.mu.Unlock()
 	return tok
+}
+
+// borrarOtrosDe invalida todas las sesiones previas de la misma IP: al
+// volver a autenticarse, la sesion vieja no queda viva por 12 horas.
+func (s *sesiones) borrarOtrosDe(ip string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for tok, x := range s.m {
+		if x.ip == ip {
+			delete(s.m, tok)
+		}
+	}
 }
 
 func (s *sesiones) valido(tok string) bool {
@@ -49,8 +69,8 @@ func (s *sesiones) valido(tok string) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	exp, ok := s.m[tok]
-	if !ok || time.Now().After(exp) {
+	x, ok := s.m[tok]
+	if !ok || time.Now().After(x.exp) {
 		if ok {
 			delete(s.m, tok)
 		}
@@ -65,19 +85,52 @@ func (s *sesiones) borrar(tok string) {
 	s.mu.Unlock()
 }
 
+const limiterMaxIPs = 4096
+
 type limiter struct {
 	mu       sync.Mutex
 	intentos map[string][]time.Time
+	ultimo   time.Time
 }
 
 func newLimiter() *limiter {
 	return &limiter{intentos: map[string][]time.Time{}}
 }
 
+// sweep purga intentos vencidos de todas las IPs y acota el mapa: un flood
+// desde muchas IPs distintas no puede crecer el mapa sin limite (B1).
+func (l *limiter) sweep(ahora time.Time) {
+	if ahora.Sub(l.ultimo) < time.Minute {
+		return
+	}
+	l.sweepForzoso(ahora)
+}
+
+func (l *limiter) sweepForzoso(ahora time.Time) {
+	l.ultimo = ahora
+	for ip, ts := range l.intentos {
+		limpia := []time.Time{}
+		for _, t := range ts {
+			if ahora.Sub(t) < 10*time.Minute {
+				limpia = append(limpia, t)
+			}
+		}
+		if len(limpia) == 0 {
+			delete(l.intentos, ip)
+		} else {
+			l.intentos[ip] = limpia
+		}
+	}
+	// El tope no se aplica aqui vaciando el mapa (le devolveria la ventana
+	// de intentos al atacante): quien expulsa es permite() con la IP mas
+	// vieja, una por una (R-01).
+}
+
 func (l *limiter) permite(ip string) (bool, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	ahora := time.Now()
+	l.sweep(ahora)
 	previos := l.intentos[ip]
 	limpia := []time.Time{}
 	for _, t := range previos {
@@ -91,6 +144,30 @@ func (l *limiter) permite(ip string) (bool, int) {
 		return false, espera
 	}
 	l.intentos[ip] = append(limpia, ahora)
+	// Un flood masivo llega entradas nuevas mas rapido que el barrido por
+	// tiempo: al pasar del tope se barre y, si sigue lleno, se descarta la
+	// IP con el intento mas viejo (nunca todas: vaciar el mapa le devolveria
+	// la ventana de 6 intentos al atacante — R-01 de la revision IA B).
+	if len(l.intentos) > limiterMaxIPs {
+		l.sweepForzoso(ahora)
+	}
+	for len(l.intentos) > limiterMaxIPs {
+		var masVieja string
+		var tMasVieja time.Time
+		for otra, ts := range l.intentos {
+			if masVieja == "" {
+				masVieja, tMasVieja = otra, ts[0]
+				continue
+			}
+			if ts[0].Before(tMasVieja) {
+				masVieja, tMasVieja = otra, ts[0]
+			}
+		}
+		if masVieja == "" {
+			break
+		}
+		delete(l.intentos, masVieja)
+	}
 	return true, 0
 }
 
@@ -142,8 +219,13 @@ func SesionDe(r *http.Request) string {
 // SesionValida expone la validación de token para los handlers.
 func SesionValida(tok string) bool { return ses.valido(tok) }
 
-// CrearSesion genera un token nuevo y lo registra.
-func CrearSesion() string { return ses.crear() }
+// CrearSesion genera un token nuevo y lo registra asociado a la IP. Devuelve
+// vacio si el sistema no tiene entropia (el login debe fallar, no entregar
+// un token predecible).
+func CrearSesion(ip string) string { return ses.crear(ip) }
+
+// BorrarSesionesDeIP invalida todas las sesiones activas de esa IP.
+func BorrarSesionesDeIP(ip string) { ses.borrarOtrosDe(ip) }
 
 // BorrarSesion invalida el token.
 func BorrarSesion(tok string) { ses.borrar(tok) }

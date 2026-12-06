@@ -1,11 +1,10 @@
-<style>
 :root{
   --bg:#0b0b0e; --panel:#141418; --side:#101014; --line:#27272e; --line2:#1e1e25;
   --txt:#f1f1f4; --dim:#9c9caa; --dim2:#6d6d7c;
   --hover:#1b1b21; --hovline:#34343d;
   --ok:#4ade80; --okb:rgba(74,222,128,.12);
   --err:#fb7185; --errb:rgba(251,113,133,.12); --errline:rgba(251,113,133,.4);
-  --warn:#fbbf24; --warnb:rgba(251,191,36,.12);
+  --warn:#fbbf24; --warnb:rgba(251,191,36,.12); --warnline:rgba(251,191,36,.4);
   /* Acento de marca. Va solo en el cromo —botones, foco, navegacion, marca— y
      nunca en los indicadores de estado: cono y dial son blanco/rojo a proposito,
      y meterles color de marca rompe la unica lectura que tienen.
@@ -23,7 +22,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  -webkit-font-smoothing:antialiased;padding-bottom:44px}
+  -webkit-font-smoothing:antialiased}
 h1{font-size:16px;font-weight:600;letter-spacing:-.01em}
 h2{font-size:13px;font-weight:600;color:var(--dim)}
 h3{font-size:13px;font-weight:600;color:var(--dim);margin:28px 0 10px}
@@ -36,7 +35,7 @@ button.f{background:var(--brand-btn);border-color:var(--brand-btn);color:#fff}
 button.f:hover:not(:disabled){background:var(--brand-btn-h);border-color:var(--brand-btn-h)}
 button.p{color:var(--err);border-color:var(--errline)}
 button.p:hover:not(:disabled){background:var(--errb);border-color:var(--err)}
-input[type=text],input[type=password]{width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);
+input[type=text],input[type=password],input:not([type]){width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);
   padding:10px 12px;border-radius:6px;font:inherit;font-size:15px}
 /* El anillo de foco era verde (residuo de la paleta clara). Va con la marca. */
 input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brandb)}
@@ -63,7 +62,7 @@ label.ch{display:block;font-size:13.5px;color:var(--dim);margin-bottom:6px}
 #login .pista p{margin:0;font-size:13.5px;line-height:1.55;color:var(--dim)}
 
 /* ---------- lateral ---------- */
-#side{position:fixed;top:0;left:0;bottom:44px;width:var(--w);background:var(--side);
+#side{position:fixed;top:0;left:0;bottom:0;width:var(--w);background:var(--side);
   border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:40}
 #side .marca{padding:18px 18px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 #side .marca .escudo{width:30px;height:30px;border-radius:8px;background:var(--brand-btn);flex-shrink:0;
@@ -84,9 +83,11 @@ label.ch{display:block;font-size:13.5px;color:var(--dim);margin-bottom:6px}
 /* ---------- contenido ---------- */
 main{margin-left:var(--w);padding:0 40px 60px;max-width:1080px}
 .vist{display:none} .vist.on{display:block}
-.cabecera{padding:26px 0 20px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.cabecera{padding:26px 0 20px;border-bottom:1px solid var(--line);margin-bottom:28px;
+  display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
 .cabecera h1{font-size:20px}
-.cabecera .st{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}
+.cabecera .ay{font-size:12px;color:var(--dim2);font-family:var(--mono);flex-shrink:0}
+.cabecera .st{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
 .cabecera .st div{font-size:13.5px;color:var(--dim)}
 .cabecera .st b{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--txt);margin-left:5px}
 
@@ -124,10 +125,10 @@ h2.sep-t:first-of-type{margin-top:0}
 .medidor{flex-shrink:0;display:flex;flex-direction:column;justify-content:flex-end;
   align-items:center;gap:4px}
 .dial{width:clamp(100px,10.5vw,124px);aspect-ratio:200/160}
-.escala{font-size:10.5px;color:var(--dim2);font-family:var(--mono);letter-spacing:.02em}
-.tick-label{font-size:9px;font-family:var(--mono);fill:var(--dim);pointer-events:none}
+.escala{font-size:12px;color:var(--dim2);font-family:var(--mono);letter-spacing:.02em}
+.tick-label{font-size:15px;font-family:var(--mono);fill:var(--dim);pointer-events:none}
 .tick-label-strong{font-weight:600;fill:var(--txt)}
-.dial-title{font-size:11px;font-family:var(--mono);fill:var(--dim);font-weight:500}
+.dial-title{font-size:13px;font-family:var(--mono);fill:var(--dim);font-weight:500}
 .dial svg{width:100%;height:100%;display:block}
 .dial .zona-bien{fill:none;stroke:var(--bar);stroke-width:9;stroke-linecap:butt}
 .dial .zona-mal{fill:none;stroke:var(--err);stroke-width:9;stroke-linecap:butt}
@@ -166,6 +167,7 @@ h2.sep-t:first-of-type{margin-top:0}
 .dato{display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:12px 0;border-bottom:1px solid var(--line2)}
 .dato:last-child{border-bottom:0}
 .dato .k{color:var(--dim);font-size:14.5px;flex-shrink:0}
+.dato > b{font-family:var(--mono);font-size:13.5px;text-align:right;word-break:break-all;min-width:0;font-weight:500}
 .dato .v{font-family:var(--mono);font-size:13.5px;text-align:right;word-break:break-all;min-width:0}
 .dato .v.t{font-family:inherit;font-size:14.5px}
 .dual{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -186,6 +188,22 @@ h2.sep-t:first-of-type{margin-top:0}
 /* Latencia y senal llevan grafico, asi que reciben mas fraccion que clientes
    y estado, que son solo texto. Con cuatro columnas iguales el dial se
    comia el ancho del numero. */
+.fichas{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:16px;margin-top:20px}
+.ficha{display:flex;gap:13px;align-items:center;background:linear-gradient(180deg,#17171c,var(--panel));
+  border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0;transition:border-color .15s}
+.ficha:hover{border-color:var(--hovline)}
+.ficha .icon{width:34px;height:34px;flex-shrink:0;color:var(--dim2);display:grid;place-items:center;
+  background:var(--hover);border-radius:9px}
+.ficha .icon svg{width:19px;height:19px}
+.ficha .txt{min-width:0}
+.ficha .txt b{font-size:24px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  line-height:1.1;display:inline-block;vertical-align:bottom;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ficha .txt i{font-style:normal;font-size:12.5px;color:var(--dim2);margin-left:5px}
+.ficha .txt .d{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
+.ficha.mal{border-color:var(--errline)}
+.ficha.mal .txt b{color:var(--err)}
+.ficha.warn{border-color:var(--warnline)}
+.ficha.warn .txt b{color:var(--warn)}
 /* La seccion del punto de acceso. Va antes de las fichas porque contesta una
    pregunta distinta: las fichas dicen si ahora todo anda, esto dice cuanto
    pasa y con que calidad. Rejilla con auto-fit y no con breakpoints, porque
@@ -219,6 +237,7 @@ h2.sep-t:first-of-type{margin-top:0}
 .ap-l li{display:flex;align-items:baseline;gap:10px;font-size:13px;padding:3px 0;
   border-bottom:1px solid var(--line2)}
 .ap-l li:last-child{border-bottom:0}
+.ap-l li.sep{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim2);padding-top:10px}
 .ap-l li span{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ap-l li b{font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--txt);
   margin-left:auto;white-space:nowrap}
@@ -317,52 +336,37 @@ h2.sep-t:first-of-type{margin-top:0}
 .tbl tr:last-child td{border-bottom:0}
 .tbl td.mono{font-family:var(--mono);font-size:13.5px}
 .roll{overflow-x:auto}
+.tbl tbody tr[data-id]{cursor:pointer}
+.tbl tbody tr[data-id]:hover td{background:var(--hover)}
 .fx{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;padding:3px 10px;border-radius:20px}
 .fx.ok{background:var(--okb);color:var(--ok)} .fx.no{background:var(--errb);color:var(--err)} .fx.av{background:var(--warnb);color:var(--warn)}
 /* Estado neutro: la comprobacion no se pudo hacer. No es un fallo, asi que no
    va en rojo ni en amarillo. */
 .fx.nc{background:var(--line2);color:var(--dim)}
 
-/* ---------- opciones ---------- */
-.op{display:flex;align-items:flex-start;padding:16px 20px;background:var(--panel);
+/* ---------- modo y banda ---------- */
+.modo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.modo-opt{display:flex;align-items:flex-start;padding:16px 20px;background:var(--panel);
   border:1px solid var(--line);border-radius:10px;cursor:pointer;margin-bottom:10px;
   transition:border-color .12s,box-shadow .12s}
-.op:last-child{margin-bottom:0}
-.op:hover{border-color:var(--hovline)}
-.op.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
-.op input{width:16px;height:16px;accent-color:var(--brand);margin:3px 14px 0 0;flex-shrink:0}
-.op .c{flex:1;min-width:0}
-.op .t{font-size:15.5px;font-weight:500}
-.op .d{font-size:14px;color:var(--dim);margin-top:2px}
-.op .tag{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--hover);border-radius:4px;padding:2px 7px;margin-left:8px}
+.modo-opt:hover{border-color:var(--hovline)}
+.modo-opt.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.modo-opt input{width:16px;height:16px;accent-color:var(--brand);margin:3px 14px 0 0;flex-shrink:0}
+.modo-info{flex:1;min-width:0}
+.modo-info b{display:block;font-size:15.5px;font-weight:500}
+.modo-info small{display:block;font-size:14px;color:var(--dim);margin-top:2px;line-height:1.5}
+@media(max-width:720px){.modo-grid{grid-template-columns:1fr}}
 .pie-acciones{display:flex;gap:10px;align-items:center;margin-top:22px}
 .pie-acciones .n{font-size:14px;color:var(--dim)}
 
-/* ---------- consola ---------- */
-#consola{position:fixed;left:0;right:0;bottom:0;height:44px;background:var(--side);
-  border-top:1px solid var(--line);display:flex;align-items:center;padding:0 16px;z-index:50;gap:10px}
-#consola .ps{font-family:var(--mono);font-size:14px;color:var(--dim2);flex-shrink:0}
-#entrada{flex:1;border:none;background:transparent;padding:6px 0;font-family:var(--mono);font-size:14px;box-shadow:none}
-#entrada:focus{outline:none;box-shadow:none}
-#consola .ay{font-size:12px;color:var(--dim2);font-family:var(--mono);flex-shrink:0}
-#pista{position:fixed;left:var(--w);bottom:44px;background:var(--panel);border:1px solid var(--line);
-  border-bottom:0;border-radius:6px 6px 0 0;max-height:min(52vh,460px);overflow-y:auto;z-index:60;
-  width:min(720px,100vw);box-shadow:0 -6px 28px rgba(0,0,0,.55);display:none}
-#pista .g{padding:9px 16px 3px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dim2)}
-#pista .o{display:flex;align-items:baseline;gap:12px;padding:8px 16px;cursor:pointer}
-#pista .o:hover,#pista .o.mar{background:var(--hover)}
-#pista .o b{font-weight:500;font-size:14.5px;min-width:190px}
-#pista .o span{font-size:13.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pista .vacio{padding:16px;font-size:14px;color:var(--dim2)}
-
-#salida{position:fixed;left:var(--w);right:0;bottom:44px;background:var(--panel);border-top:1px solid var(--line);
+#salida{position:fixed;left:var(--w);right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);
   z-index:55;display:none;flex-direction:column;max-height:min(58vh,520px)}
 #salida .cab{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--side);border-bottom:1px solid var(--line);flex-shrink:0}
 #salida .cab .c{font-family:var(--mono);font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #salida .cab .m{font-family:var(--mono);font-size:12.5px;color:var(--dim2)}
 #salida pre{overflow:auto;padding:16px 20px;font-family:var(--mono);font-size:13px;line-height:1.65;
   white-space:pre-wrap;word-break:break-word;flex:1}
-#ver{position:fixed;right:16px;bottom:54px;background:var(--onbg);color:var(--ontxt);border:none;
+#ver{position:fixed;right:16px;bottom:16px;background:var(--onbg);color:var(--ontxt);border:none;
   padding:7px 13px;font-size:13px;z-index:56;display:none}
 
 .aviso{margin:22px 0 0;padding:12px 16px;border-radius:6px;font-size:14.5px;display:none;line-height:1.5}
@@ -388,7 +392,7 @@ h2.sep-t:first-of-type{margin-top:0}
 .recup .luz{flex:0 0 auto;width:11px;height:11px;border-radius:50%;background:var(--err);
   margin-top:7px;box-shadow:0 0 0 4px var(--errb)}
 .recup.ok .luz{background:var(--ok);box-shadow:0 0 0 4px var(--okb)}
-.recup h2{margin:0;font-size:19px;letter-spacing:-.01em}
+.recup h2{margin:0;font-size:19px;letter-spacing:-.01em;color:var(--txt)}
 .recup .cabeza p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--dim)}
 .recup .bloque{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .recup h3{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.09em;
@@ -408,14 +412,12 @@ h2.sep-t:first-of-type{margin-top:0}
 .oculto{display:none!important}
 @media(max-width:900px){
   #side{position:static;width:auto;bottom:auto;border-right:0;border-bottom:1px solid var(--line)}
-  #side nav{display:flex;gap:6px;padding:10px;overflow-x:auto}
+  #side nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px;overflow-x:visible;overflow-y:visible}
   #side nav b{display:none}
-  #side nav a{white-space:nowrap;margin:0}
+  #side nav a{white-space:nowrap;margin:0;min-height:44px;display:flex;align-items:center;touch-action:manipulation}
   #side .marca{border-bottom:0;padding:14px 16px 4px}
-  #side .pie{display:none}
   main{margin-left:0;padding:0 18px 40px}
   .cabecera{padding:18px 0 16px}
-  #pista{width:100vw;left:0}
   #salida{left:0}
 }
 
@@ -445,7 +447,7 @@ h2.sep-t:first-of-type{margin-top:0}
   .cono{width:80px}
   .dial{width:100px}
   .medidor{gap:2px}
-  .escala{font-size:9px}
+  .escala{font-size:11px}
 
   /* Login: más aire */
   #login{padding:18px}
@@ -462,7 +464,7 @@ h2.sep-t:first-of-type{margin-top:0}
 
 @media(max-width:480px){
   :root{--w:0} /* no usado en movil, sidebar abajo */
-  body{font-size:14.5px;line-height:1.55;padding-bottom:56px}
+  body{font-size:14.5px;line-height:1.55}
   h1{font-size:18px}
   .cabecera h1{font-size:18px}
   .cabecera .st div{font-size:13px}

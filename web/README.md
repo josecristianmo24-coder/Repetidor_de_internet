@@ -3,6 +3,8 @@
 Esta carpeta es lo que corre en la placa: el backend Go (`backend/`), el
 frontend (`frontend/`) y el script de despliegue (`desplegar.sh`).
 
+> Para gestionar la placa usa solo consola serie TTL, no el WiFi del AP: ver `../docs/07-protocolo-serial-y-evidencias.md`.
+
 ```
 web/
 ├── desplegar.sh          compila (lap o placa), respalda, sube y reinicia
@@ -43,12 +45,13 @@ archivo tal cual.
 5. **Probar con el mock antes de desplegar:**
 
    ```bash
-   node taller-web/servidor.mjs        # http://localhost:8090
-   # escenarios: ?esc=ok|degradado|sin-subida|sin-dns|ap-caido|reloj
-   ./web/desplegar.sh                  # recién cuando quedó bien
+   node taller-web/servidor.mjs   # http://localhost:8090 — sirve este frontend
+   # escenarios: ?esc=ok|degradado|sin-subida|sin-dns|ap-caido|sin-servicio|reloj
+   node taller-web/verificar.mjs  # banco de pruebas: enlace ESM, ids y pintado
+   ./web/desplegar.sh             # recién cuando quedó bien
    ```
 
-   `taller-web/` es copia de trabajo con datos simulados; **nunca se sube a la
+   `taller-web/` solo contiene el mock y sus pruebas; **nunca se sube a la
    placa**.
 
 ## Responsive

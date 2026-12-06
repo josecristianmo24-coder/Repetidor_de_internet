@@ -32,7 +32,14 @@ func PostLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	auth.MarcaExito(ip)
-	tok := auth.CrearSesion()
+	// B3: al reautenticarse desde la misma IP, las sesiones anteriores dejan
+	// de valer en lugar de seguir vivas hasta el TTL.
+	auth.BorrarSesionesDeIP(ip)
+	tok := auth.CrearSesion(ip)
+	if tok == "" {
+		ErrorResponse(w, "no se pudo crear la sesion", 500)
+		return
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name: auth.CookieNombre, Value: tok, Path: "/",
 		HttpOnly: true, SameSite: http.SameSiteLaxMode,

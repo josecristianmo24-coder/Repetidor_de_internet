@@ -1,0 +1,15 @@
+[Unit]
+Description=Ajustar el reloj por HTTP (fallback si NTP no responde)
+After=network.target orangepi-repeter.service
+ConditionPathExists=/usr/local/sbin/clock-http.sh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/clock-http.sh
+RemainAfterExit=yes
+# El script reintenta hasta ~11.5 minutos en el peor caso (S-01: curl con
+# timeout envenenado). TimeoutStartSec por encima de ese peor caso.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

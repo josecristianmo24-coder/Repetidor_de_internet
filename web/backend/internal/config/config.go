@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -14,11 +15,58 @@ const (
 	RedesFile  = ConfDir + "/redes.conf"
 	AuthFile   = ConfDir + "/webauth.conf"
 	LogRepetor = "/var/log/repetidor.log"
-	Servicio   = "orangepi-repiter"
-	IfSubida   = "wlx000c43af05e7"
+	Servicio   = "orangepi-repeter"
 	IfAP       = "wlan0"
 	IfRespaldo = "wlxccbabd6ea9e9"
+	// IfSubidaDefecto es el fallback del arranque (scripts/conectar-wifi.sh):
+	// solo se usa cuando no hay ninguna interfaz candidata presente.
+	IfSubidaDefecto = "wlx000c43af05e7"
 )
+
+// CandidatosSubida replica el orden de scripts/conectar-wifi.sh: dongle
+// Steren (AIC8800D80) primero, RT3070 despues.
+var CandidatosSubida = []string{"wlxc83a35ae2b24", "wlx000c43af05e7"}
+
+// ValidaInterfazSubida reporta si el nombre es un dongle USB tipo wlx+12
+// digitos hex o el puerto cableado end0 (formatos que pueden ser uplink).
+// Bloquea valores con metacaracteres de shell (M1): uplink_if llega de
+// modo.conf y se usa en comandos de la placa.
+func ValidaInterfazSubida(nombre string) bool {
+	return rxWlx.MatchString(nombre) || nombre == "end0"
+}
+
+var rxWlx = regexp.MustCompile(`^wlx[0-9a-fA-F]{12}$`)
+
+// DetectarSubida decide la interfaz de subida con las mismas reglas que el
+// script de arranque: uplink_if de modo.conf manda si tiene un nombre valido;
+// si no, el primer candidato que exista; si no hay ninguno, IfSubidaDefecto.
+func DetectarSubida(uplinkIf string, existe func(string) bool) string {
+	if ValidaInterfazSubida(uplinkIf) {
+		return uplinkIf
+	}
+	for _, c := range CandidatosSubida {
+		if existe(c) {
+			return c
+		}
+	}
+	return IfSubidaDefecto
+}
+
+// ExisteInterfaz reporta si la interfaz esta dada de alta en el kernel.
+func ExisteInterfaz(nombre string) bool {
+	if nombre == "" {
+		return false
+	}
+	_, err := os.Stat("/sys/class/net/" + nombre)
+	return err == nil
+}
+
+// IfSubida devuelve la interfaz de subida vigente en cada llamada (la
+// autodeteccion no se congela al arrancar el proceso: el dongle USB puede
+// enumerar despues de que el backend arranque).
+func IfSubida() string {
+	return DetectarSubida(LeerModo()["uplink_if"], ExisteInterfaz)
+}
 
 const (
 	CookieName = "repeter_sesion"
@@ -98,7 +146,13 @@ func EscribirKV(ruta string, m map[string]string, orden []string) error {
 		}
 	}
 	tmp := ruta + ".tmp"
-	if err := os.WriteFile(tmp, []byte(sb.String()), 0644); err != nil {
+	// 0600: estos archivos guardan ap_pass_indep / pass de redes (A2): ni el
+	// grupo ni otros pueden leer secretos de configuracion.
+	if err := os.WriteFile(tmp, []byte(sb.String()), 0600); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0600); err != nil {
+		os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, ruta)

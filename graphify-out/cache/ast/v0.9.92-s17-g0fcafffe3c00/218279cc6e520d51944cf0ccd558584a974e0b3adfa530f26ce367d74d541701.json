@@ -1,0 +1,1 @@
+{"nodes": [{"id": "pkg_repetidor", "label": "repetidor", "file_type": "code", "type": "package", "ecosystem": "go", "source_file": "web/backend/go.mod", "source_location": "L1"}], "edges": []}

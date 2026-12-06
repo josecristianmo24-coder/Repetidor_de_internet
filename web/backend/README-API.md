@@ -72,13 +72,13 @@ Sesión de 12 h en memoria (se pierde al reiniciar el proceso), cookie
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/api/status` | Todo lo del repetidor en un solo objeto. De base ~0.7 s; agrega los pings de latencia/jitter/pérdida cuando hay salida a Internet. |
+| `GET` | `/api/status` | Todo lo del repetidor en un solo objeto. De base ~1.4 s (medido el 23-oct-2026; con el bug del hallazgo 19 llegaba a ~18 s); agrega los pings de latencia/jitter/pérdida cuando hay salida a Internet. |
 
 `/api/status` devuelve:
 
 ```json
 {
-  "uplink":   {"ssid":"ARRIS-72F2","bssid":"38:4c:90:d3:72:f0","senal":"-65 dBm","canal":6,"frecuencia":"2437 MHz","ip":"192.168.0.8/24","gateway":"192.168.0.1"},
+  "uplink":   {"ssid":"ARRIS-72F2","bssid":"38:4c:90:d3:72:f0","senal":"-65 dBm","canal":6,"frecuencia":"2437 MHz","ip":"192.168.0.20/24","gateway":"192.168.0.1"},
   "ap":       {"ssid":"ARRIS-72F2 2DO PISO","bssid":"94:23:72:0f:22:62","banda":"5 GHz","canal":36,"frecuencia":"5180 MHz","ip":"10.42.0.1/24","seguridad":"WPA2/PSK"},
   "modo":     "ssid_indep",
   "banda":    "5g",
@@ -107,21 +107,32 @@ Sesión de 12 h en memoria (se pierde al reiniciar el proceso), cookie
 **no** solo si `dnsmasq` está vivo. Esto se agregó porque dnsmasq corría con
 `port=0`: el proceso vivía y el DNS no existía.
 
+`salud.servicio` es la salida de `systemctl is-active` sin interpretar:
+`active`, `activating`, `deactivating`, `inactive`, `failed` o `not-found` (y
+cadena vacía si el comando no respondió). El navegador la traduce a una frase
+por estado —nunca muestra el token tal cual—; como avería solo cuentan
+`inactive`, `failed` y `not-found`, que además hacen que
+`diagnostico.motivo` sea `servicio_detenido`. Los estados transitorios
+(`activating`, `deactivating`) no son avería: saltarían cada vez que se aplica
+un cambio.
+
 ### `diagnostico`: la web como puerta de entrada
 
 Bloque que se agregó para que la web sirva de diagnóstico cuando algo no anda,
 que es el caso de uso real: la placa se avería, la laptop está en la red del
 router, y sin uplink la placa **pierde la IP del uplink** (se la da el router
-por DHCP; hoy `192.168.0.8`, antes `192.168.0.19`). La única red desde la que se
+por DHCP; cambia en cada reinicio: el 22-oct-2026 era `192.168.0.20`,
+antes `192.168.0.8` y `192.168.0.19`). La única red desde la que se
 sigue viendo la web es la del
 punto de acceso, así que el panel tiene que decir por dónde entrar antes de
 explicar nada más.
 
 - `direcciones[]` son las direcciones **por las que el servidor responde en este
   instante**, cada una con la red desde la que se llega. Sin uplink solo
-  aparece la del AP; con la placa associates al router aparecen las dos.
+  aparece la del AP; con la placa asociada al router aparecen las dos.
 - `motivo` es un solo valor, el del primer caso que se cumple, en este orden:
-  `ap_caido` → `sin_asociacion` → `sin_internet` → `sin_dns` → `ok`. El orden
+  `ap_caido` → `sin_asociacion` → `sin_internet` → `servicio_detenido` →
+  `sin_dns` → `ok`. El orden
   importa: si no hay salida a Internet da igual que el DNS también falle, y al
   revés tampoco.
 - `pasos[]` van de lo más barato a lo que requiere desmontar. En `ap_caido` la
@@ -171,8 +182,8 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/api/modo` | Configuración y opciones posibles. |
-| `POST` | `/api/modo-indep` | Cambia SSID/clave del modo independiente. Body `{"ssid":"...","pass":"..."}`. |
-| `POST` | `/api/modo` | Aplica modo y banda. Body `{"modo":"same_ssid|ssid_indep","banda":"5g|24g"}`. |
+| `POST` | `/api/modo-indep` | Cambia SSID/clave del modo independiente. Body `{"ssid":"...","pass":"..."}`. `pass` vacio mantiene la clave ya guardada (solo cambia el SSID). La clave no se expone nunca en `GET`. |
+| `POST` | `/api/modo` | Aplica modo y banda. Body `{"modo":"mismo_ssid|ssid_indep","banda":"5g|24g"}`. |
 
 `GET /api/modo` devuelve:
 
@@ -181,7 +192,7 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
   "modo":"mismo_ssid","banda":"5g",
   "modos":[{"id":"mismo_ssid","nombre":"...","desc":"..."},{"id":"ssid_indep","nombre":"...","desc":"..."}],
   "bandas":[{"id":"5g","nombre":"..."},{"id":"24g","nombre":"..."}],
-  "ssid_indep":"Repeater","pass_indep":"...",
+  "ssid_indep":"Repeater","pass_indep_cargada":true,
   "subnet":"10.42.0.0/24","rango_dhcp":"10.42.0.10-10.42.0.254",
   "aviso_puente":"..."
 }
@@ -189,13 +200,13 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 
 `POST /api/modo`:
 
-- Aplica en segundo plano con reinicio del servicio y **rollback**: si la placa
-  no vuelve a estar sana en ~2 minutos, restaura el modo anterior.
+- Aplica en segundo plano con reinicio del servicio: se caen la subida y el AP
+  (~15–30 s); la web (otro servicio) sigue arriba. No hay rollback automático.
 - Devuelve `{"status":"apl","estado":"..."}` o `{"status":"sin_cambios"}` si ya
   estaba en ese modo.
 - Rechaza modos que no existen (`misma_ip`, `bridge`, `puente`) con `400`.
-  El modo puente **no existe a propósito**: ninguno de los tres drivers de la
-  placa permite crear un bridge L2 (`Device does not allow enslaving to a
+  El modo puente **no existe a propósito**: en esta placa ningún driver wifi
+  disponible permite crear un bridge L2 (`Device does not allow enslaving to a
   bridge.`), y simularlo sería un señuelo que corta la red de quien se conecte.
 - Rechaza bandas inexistentes (`6g`) con `400`.
 
@@ -256,9 +267,10 @@ vía `.tmp` + `rename`, para que un corte a mitad no deje el archivo corrupto.
 Después se reinicia `orangepi-repeter` en segundo plano y se responde
 `{"status":"aplicando"}`; quien llama sondea `/api/status`.
 
-El reinicio reasocia el uplink, así que **la salida a Internet se corta unos
-segundos**, pero el AP y la web no se caen: `conectar-wifi.sh` solo toca la
-interfaz de subida y su `wpa_supplicant`, nunca `wlan0` ni `hostapd`.
+El reinicio reasocia el uplink con `wpa_supplicant` y además vuelve a lanzar
+`hostapd`/`dnsmasq` (`iniciar-hotspot.sh` los mata antes de relanzarlos): la
+subida se corta unos segundos, **el AP tarda 15–30 s en volver** y la web (otro
+servicio) no se cae.
 
 ### Sobre las claves
 

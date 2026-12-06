@@ -9,13 +9,27 @@
 #
 # Requiere: go (para compilar), rsync y sshpass. Clave SSH en SSHPASS.
 # La IP de la placa la asigna el router por DHCP; si cambia, verifícala con
-#   ip -4 addr show wlx000c43af05e7
+#   ip -4 addr show | grep wlx
 # o mirando la web desde el AP (http://10.42.0.1:8080 → Sistema → Direcciones).
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
-HOST="${HOST:-jose@192.168.0.8}"
+# M8: sin HOST no se despliega. La IP vieja (.8) ya no es la placa y un
+# default equivocado podria escribirse en otro equipo de la red.
+if [ -z "${HOST:-}" ]; then
+  echo "ERROR: define HOST con la IP actual de la placa, p. ej.:" >&2
+  echo "  HOST=jose@<ip-del-uplink> ./web/desplegar.sh" >&2
+  echo "(la IP la asigna el router por DHCP; verificala con: ip -4 addr show | grep wlx)" >&2
+  exit 1
+fi
 REMOTE=/opt/orangepi-repeter
-export SSHPASS="${SSHPASS:-josecri.24}"
+# La clave SSH no se hardcodea: exige SSHPASS en el entorno (secreto fuera
+# del repo, patrón -e de sshpass: no queda en argv ni en el historial).
+if [ -z "${SSHPASS:-}" ]; then
+  echo "ERROR: define SSHPASS con la clave SSH de la placa:" >&2
+  echo "  SSHPASS='...' HOST=jose@<ip> ./web/desplegar.sh" >&2
+  exit 1
+fi
+export SSHPASS
 TS=$(date +%Y%m%d-%H%M%S)
 SSH_CMD=(sshpass -e ssh -o StrictHostKeyChecking=no "$HOST")
 SCP_CMD=(sshpass -e scp -o StrictHostKeyChecking=no)

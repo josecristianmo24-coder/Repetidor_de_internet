@@ -1,0 +1,10 @@
+[Unit]
+Description=Verificar procesos de red cada 2 minutos
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=120
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target

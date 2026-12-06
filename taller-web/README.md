@@ -1,19 +1,22 @@
-# Taller web — por qué existe esto y qué se cambia acá
+# Taller web — el mock y sus pruebas
 
-Carpeta de **trabajo** de la interfaz. Acá se edita libremente; la copia que corre en
-la placa (`web/frontend/index.html`) **no** se toca hasta que algo quedó bien.
+Acá vive el **servidor de desarrollo** de la interfaz: esta carpeta no se
+despliega a la placa. El mock sirve `web/frontend/` directamente — la misma
+fuente que corre en la placa, sin copias que se desincronicen — y responde la
+misma API que el backend con datos simulados.
 
 ```
 taller-web/
-├── index.html    copia de trabajo de la interfaz
-├── main.go       (aún no existe) copia de trabajo del backend, cuando toque
-└── servidor.mjs  servidor de desarrollo: sirve index.html + API simulada
+├── servidor.mjs   servidor de desarrollo: sirve web/frontend/ + API simulada
+├── verificar.mjs  banco de pruebas del frontend contra el mock
+└── README.md      este archivo
 ```
 
 ## Cómo se trabaja
 
 ```bash
-node taller-web/servidor.mjs        # http://localhost:8090
+node taller-web/servidor.mjs        # http://localhost:8090 (se edita web/frontend/)
+node taller-web/verificar.mjs       # banco de pruebas: enlace ESM, ids y pintado
 ./web/desplegar.sh                  # recién cuando algo quedó bien
 ```
 
@@ -28,6 +31,7 @@ la placa.
 | `/?esc=sin-subida` | Sin red raíz — el caso del hallazgo 17 |
 | `/?esc=sin-dns` | El bug del hallazgo 12: DHCP y NAT bien, sin socket en `:53` |
 | `/?esc=ap-caido` | hostapd detenido |
+| `/?esc=sin-servicio` | El servicio del repetidor detenido con todo lo demás en verde: la tabla y el panel superior tienen que decir lo mismo |
 | `/?esc=reloj` | Todo bien pero con el reloj corrido |
 | `/?lat=1500` | Retarda cada respuesta, para ver estados de carga |
 
@@ -209,7 +213,8 @@ lee como "no se está usando nada" cuando en realidad no se pudo medir.
 | `velocidad.bajada` / `subida` | `iw dev $ifSubida link` (`rx bitrate` / `tx bitrate`). Es la **tasa negociada** del enlace al router, no el caudal real que atraviesa el repetidor. |
 | `velocidad.jitter_ms` / `estabilidad.jitter_ms` | `mdev` de la misma muestra de pings. |
 | `estabilidad.rssi` | `signal:` de `iw dev $ifSubida link`. |
-| `estabilidad.snr` | **`null`**: no hay contador de bytes ni de ruido con el que calcularlo. |
+| `estabilidad.rssi` | `uplink` de `iw dev $ifSubida link`. Es el que se muestra como cifra grande de la tarjeta Estabilidad: siempre se puede medir. |
+| `estabilidad.snr` | **`null`**: no hay contador de bytes ni de ruido con el que calcularlo. Va como fila con «No medible», no como guion suelto ni como cero. |
 | `estabilidad.perdida_pct` | Línea de resumen de la misma muestra. |
 | `capacidad.clientes` | `len(clientes)`. |
 | `capacidad.max` | `max_num_sta` de `hostapd.conf`; 2007 si no está (el tope por defecto de hostapd). |
@@ -258,6 +263,7 @@ porque es la única dirección por la que la web responde de verdad.
 | `ap_caido` | No hay proceso `hostapd` | No hay red propia: no hay forma de entrar. Se reinicia solo cada 15 s. |
 | `sin_asociacion` | Sin SSID en la interfaz de subida | La placa está bien, el router no se ve. |
 | `sin_internet` | Asociada, con IP, sin salida | Lo sospechoso es el cable del router, no la placa. |
+| `servicio_detenido` | `systemctl is-active` dice `inactive`, `failed` o `not-found` | La web y el AP siguen, pero nadie reconecta el uplink si se cae. No entra con `activating`: eso es un reinicio en curso, no una avería. |
 | `sin_dns` | Hay salida, sin socket en `:53` | El fallo del hallazgo 12: equipos con IP que no abren páginas. |
 | `ok` | Todo en verde | Se dice igual por dónde entrar, que es lo que se busca al abrir la web. |
 
@@ -324,7 +330,7 @@ La avería real se probó vaciando `redes.conf` y reiniciando el servicio, para
 que la placa no tuviera a qué asociarse. Es la forma de reproducirla sin RSSI
 bajo: no es que el router esté lejos, es que directamente no hay red a la que
 unirse. El resultado fue el que se buscaba — la web respondió `HTTP 200` en
-`10.42.0.1:8080` y `diagnostico.motivo = sin_asociacion` — peroLlevó un
+`10.42.0.1:8080` y `diagnostico.motivo = sin_asociacion` — pero llevó un
 descubrimiento de paso.
 
 El reloj del sistema salió **«Incorrecto — Sin sincronizar (difiere en menos de
@@ -405,9 +411,11 @@ las fichas: están **dentro**, a la derecha del número al que corresponden.
 ```
 
 Funciona porque el número exacto ya está escrito al lado: la aguja deja de ser
-la única forma de leer el valor. Por eso el dial puede ser pequeño, y por eso se
-quitaron las cifras de las marcas, que a 104 px caían a 6,8 px. El rango cabe
-en el pie `0–100 ms`.
+la única forma de leer el valor. Por eso el dial puede ser pequeño. Las cifras
+de las marcas van a 15 unidades de vista (≈8 px reales con el dial a 104 px de
+ancho), a un radio de `r+21` para que no se metan en los ticks: la primera
+versión las tenía a 9 unidades y caían a 4,7 px, ilegibles. El rango completo
+también está en el pie `0–100 ms`.
 
 ### La aguja se lee del número, no de la API
 

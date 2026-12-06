@@ -49,7 +49,7 @@ uname -r                            # debe decir 6.18.44-current-sunxi64 o poste
 systemctl is-active orangepi-repeter orangepi-webui
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
 sudo iw dev wlan0 info | grep ssid  # el AP debe estar emitiendo
-sudo iw dev wlx000c43af05e7 link    # el uplink debe decir "Connected to ..."
+sudo iw dev wlxc83a35ae2b24 link   # el uplink (AIC8800D80) debe decir "Connected to ..."
 ```
 
 Si la placa no vuelve: cable TTL (ver `docs/01-placa-y-consola.md`). El arranque
@@ -181,5 +181,5 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/   # 200
 - [ ] `systemctl is-active orangepi-repeter orangepi-webui` → active
 - [ ] Web responde 200 en `127.0.0.1:8080` y en `10.42.0.1:8080`
 - [ ] `sudo iw dev wlan0 info` muestra el SSID del AP
-- [ ] `sudo iw dev wlx000c43af05e7 link` dice `Connected to ...`
-- [ ] `/api/status` devuelve `diagnostico.motivo = ok` desde la web
+- [ ] `sudo iw dev wlxc83a35ae2b24 link` dice `Connected to ...`
+- [ ] `/api/status` devuelve `diagnostico.motivo = ok` desde la web [E: hallazgo 19](05-hallazgos-y-problemas.md#19-el-backend-web-sigue-hablando-con-la-interfaz-antigua-del-uplink) **resuelto y desplegado el 23-oct-2026**; antes informaba `sin_asociacion` aunque la subida estuviera bien. No repetir como fallo vigente.

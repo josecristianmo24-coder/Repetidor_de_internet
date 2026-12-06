@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0e">
 <title>Repetidor</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -19,7 +21,7 @@
     <b>¿La placa no tiene señal del router?</b>
     <p>Esta web funciona sin Internet. Conéctese a la red del punto de acceso y ábrala en
        <span class="mono">http://10.42.0.1:8080</span>: allí está el panel completo, con el motivo
-       de la avería y los pasos para arreglarlo.</    </p>
+       de la avería y los pasos para arreglarlo.</p>
   </div>
 </div></div>
 
@@ -31,76 +33,87 @@
     <div><h1>Repetidor</h1><p>Orange Pi Zero 3</p></div>
   </div>
   <nav>
-    <b>Estado</b><a data-v="estado" class="on">Estado</a>
-    <b>Punto de acceso</b><a data-v="ap">Punto de acceso</a>
-    <b>Modo y banda</b><a data-v="modo">Modo y banda</a>
-    <b>Sistema</b><a data-v="sistema">Sistema</a>
+    <b>Estado</b><a data-v="estado" class="on" href="#v-estado">Estado</a>
+    <b>Punto de acceso</b><a data-v="ap" href="#v-ap">Punto de acceso</a>
+    <b>Modo y banda</b><a data-v="modo" href="#v-modo">Modo y banda</a>
+    <b>Sistema</b><a data-v="sistema" href="#v-sistema">Sistema</a>
+    <a data-v="sistema" data-focus="rSsid" href="#v-sistema">Redes</a>
+    <b>Registro</b><a data-v="registro" href="#v-registro">Registro</a>
+    <b>Consola</b><a data-v="consola" href="#v-consola">Consola</a>
   </nav>
-  <div class="pie"><div class="s"><span class="punto ok" id="pt"></span><span id="ptTxt">—</span></div></div>
+  <div class="pie">
+    <div class="s"><span class="punto ok" id="pt"></span><span id="ptTxt">—</span></div>
+    <button id="salir" style="width:100%;margin-top:6px">Salir</button>
+  </div>
 </aside>
 
-<main>
-  <div id="recup" class="aviso oculto" style="margin-bottom:16px;border-radius:8px">
-    <div class="cabecera"><h3 id="recupTitulo">Estado</h3></div>
-    <div id="recupDetalle" style="margin-top:8px"></div>
-    <div class="datos" id="recupDirs" hidden>
-      <h4 style="margin:8px 0 4px;font-size:13px;color:var(--dim)">Por dónde entrar</h4>
-      <ul id="recupUrls" style="margin:0;padding-left:18px;color:var(--txt)"></ul>
+<main id="app" class="oculto">
+
+  <div id="recup" class="recup" hidden>
+    <div class="cabeza"><span class="luz" aria-hidden="true"></span>
+      <div><h2 id="recupTitulo">Estado</h2><p id="recupDetalle"></p></div>
     </div>
-    <div class="datos" id="recupPasos" hidden>
-      <h4 style="margin:8px 0 4px;font-size:13px;color:var(--dim)">Pasos recomendados</h4>
-      <ol id="recupSteps" style="margin:0;padding-left:18px;color:var(--txt)"></ol>
+    <div class="bloque" id="recupDirs" hidden>
+      <h3>Por dónde entrar</h3>
+      <div id="recupUrls"></div>
+    </div>
+    <div class="bloque" id="recupPasos" hidden>
+      <h3>Pasos recomendados</h3>
+      <ol id="recupSteps"></ol>
     </div>
   </div>
 
   <section class="vist on" id="v-estado">
     <div class="cabecera"><h1>Estado</h1></div>
 
-    <section class="net ok" id="panelNet">
-      <div class="fila">
-        <div class="cono" aria-label="Intensidad de la señal del router">
-          <svg viewBox="0 0 120 100" role="img" aria-label="Intensidad de la señal del router">
-            <path class="cono-rayo" d="M16.9 46.9 A61 61 0 0 1 103.1 46.9"></path>
-            <path class="cono-rayo" d="M39.5 69.5 A29 29 0 0 1 80.5 69.5"></path>
-            <path class="cono-rayo" d="M50.8 80.8 A13 13 0 0 1 69.2 80.8"></path>
-            <circle class="cono-punto" cx="60" cy="90" r="5.5"></circle>
-          </svg>
-        </div>
-        <div class="medidor">
-          <div class="dial" id="hDial">
-            <svg viewBox="0 0 200 160" role="img" aria-label="Latencia de la conexión a Internet">
-              <path class="zona-bien" id="hBien"></path>
-              <path class="zona-mal" id="hMal"></path>
-              <g id="hTicks"></g>
-              <g id="hLabs"></g>
-              <g class="aguja" id="hAguja"><path d="M96 100 L100 42 L104 100 Z"></path></g>
-              <circle class="eje" cx="100" cy="100" r="6"></circle>
-              <text x="100" y="138" class="dial-title" text-anchor="middle" dominant-baseline="middle">Latencia</text>
+    <div class="rejilla">
+      <section class="net ok" id="panelNet">
+        <div class="fila">
+          <div class="cono" id="hCono" aria-label="Intensidad de la señal del router">
+            <svg viewBox="0 0 120 100" role="img" aria-label="Intensidad de la señal del router">
+              <path class="cono-rayo" d="M16.9 46.9 A61 61 0 0 1 103.1 46.9"></path>
+              <path class="cono-rayo" d="M28.2 58.2 A45 45 0 0 1 91.8 58.2"></path>
+              <path class="cono-rayo" d="M39.5 69.5 A29 29 0 0 1 80.5 69.5"></path>
+              <path class="cono-rayo" d="M50.8 80.8 A13 13 0 0 1 69.2 80.8"></path>
+              <circle class="cono-punto" cx="60" cy="90" r="5.5"></circle>
             </svg>
           </div>
-          <div class="escala">Latencia (ms)</div>
+          <div class="medidor">
+            <div class="dial" id="hDial">
+              <svg viewBox="0 0 200 160" role="img" aria-label="Latencia de la conexión a Internet">
+                <path class="zona-bien" id="hBien"></path>
+                <path class="zona-mal" id="hMal"></path>
+                <g id="hTicks"></g>
+                <g id="hLabs"></g>
+                <g class="aguja" id="hAguja"><path d="M96 100 L100 42 L104 100 Z"></path></g>
+                <circle class="eje" cx="100" cy="100" r="6"></circle>
+                <text x="100" y="138" class="dial-title" text-anchor="middle" dominant-baseline="middle">Latencia</text>
+              </svg>
+            </div>
+            <div class="escala">Latencia (ms)</div>
+          </div>
+          <div class="senal">
+            <div class="lectura"><b id="hSen">—</b><i>dBm</i></div>
+            <div class="rot" id="hSenTxt">—</div>
+          </div>
         </div>
-        <div class="senal">
-          <div class="lectura"><b id="hSen">—</b><i>dBm</i></div>
-          <div class="rot" id="hSenTxt">—</div>
+        <div class="c">
+          <div class="t">Conexión a Internet</div>
+          <div class="d" id="netDetalle">—</div>
         </div>
-      </div>
-      <div class="c">
-        <div class="t">Conexión a Internet</div>
-        <div class="d" id="netDetalle">—</div>
-      </div>
-    </section>
+      </section>
 
-    <aside class="lateral" id="lateral">
-      <h3 id="latH">Requiere atención</h3>
-      <div id="latBody"></div>
-    </aside>
+      <aside class="lateral" id="lateral">
+        <h3 id="latH">Requiere atención</h3>
+        <div id="latBody"></div>
+      </aside>
+    </div>
 
     <section class="fichas">
-      <article class="ficha ok"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></div><div class="txt"><b id="hLat">—</b><i>ms</i><span class="d">Latencia</span></article>
-      <article class="ficha ok"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8z" fill="none" stroke="currentColor" stroke-width="2"/></div><div class="txt"><b id="hSen">—</b><i>dBm</i><span class="d">Señal router</span></article>
-      <article class="ficha ok"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="2" fill="none"/></div><div class="txt"><b id="pt">—</b><i>clientes</i><span class="d">Conectados</span></article>
-      <article class="ficha ok"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 21h8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 17v4" stroke="currentColor" stroke-width="2" fill="none"/></div><div class="txt"><b id="ptTxt">—</b><span class="d">Estado general</span></article>
+      <article class="ficha" id="fichaLat"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></div><div class="txt"><b id="hLat">—</b><i>ms</i><span class="d">Latencia</span></div></article>
+      <article class="ficha" id="fichaSen"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8z" fill="none" stroke="currentColor" stroke-width="2"/></svg></div><div class="txt"><b id="fSen">—</b><i>dBm</i><span class="d">Señal router</span></div></article>
+      <article class="ficha" id="fichaCli"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="2" fill="none"/></svg></div><div class="txt"><b id="fCli">—</b><i>clientes</i><span class="d">Conectados</span></div></article>
+      <article class="ficha" id="fichaEst"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 21h8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 17v4" stroke="currentColor" stroke-width="2" fill="none"/></svg></div><div class="txt"><b id="fEstado">—</b><span class="d">Estado general</span></div></article>
     </section>
 
     <section class="tabla">
@@ -138,7 +151,7 @@
             <div class="escala">Latencia (ms)</div>
             </div>
           </div>
-          <p class="d">Bajada, que es la cifra grande, con la subida, la latencia y la tasa negociada debajo.</p>
+          <p class="d">Tasa negociada del enlace WiFi (cifra grande), no internet medido. Abajo: subida, bajada real, latencia y negociada.</p>
           <ul class="ap-l" id="apVelL"></ul>
           <p class="d" id="apVelN">—</p>
         </div>
@@ -146,11 +159,12 @@
         <div class="ap-c" id="apEst">
           <span class="k">Estabilidad de la señal</span>
           <div class="cabeza">
-            <div class="v"><b id="apEstV">—</b><i>dB</i></div>
+            <div class="v"><b id="apEstV">—</b><i>dBm</i></div>
             <div class="medidor">
               <div class="cono" id="conoSen" role="img" aria-label="Intensidad de la señal del router">
                 <svg viewBox="0 0 120 100">
                   <path class="cono-rayo" d="M16.9 46.9 A61 61 0 0 1 103.1 46.9"></path>
+                  <path class="cono-rayo" d="M28.2 58.2 A45 45 0 0 1 91.8 58.2"></path>
                   <path class="cono-rayo" d="M39.5 69.5 A29 29 0 0 1 80.5 69.5"></path>
                   <path class="cono-rayo" d="M50.8 80.8 A13 13 0 0 1 69.2 80.8"></path>
                   <circle class="cono-punto" cx="60" cy="90" r="5.5"></circle>
@@ -173,6 +187,7 @@
 
       </div>
     </section>
+  </section>
 
   <section class="vist" id="v-modo">
     <div class="cabecera"><h1>Modo y banda</h1></div>
@@ -196,61 +211,65 @@
       <div class="sep-t">Red independiente (solo si modo = Red independiente)</div>
       <div class="datos">
         <div class="dato"><input id="iSsid" placeholder="Nombre de la red (1-32 caracteres)" maxlength="32" autocomplete="off"></div>
-        <div class="dato"><input id="iPass" type="password" placeholder="Clave (8 a 63 caracteres)" maxlength="63" autocomplete="off"></div>
+        <div class="dato conClave"><input id="iPass" type="password" placeholder="Clave (8 a 63 caracteres)" maxlength="63" autocomplete="off"><button id="verClave" type="button">Ver</button></div>
       </div>
 
       <div class="pie-acciones">
         <button class="f" id="aplicar">Aplicar</button>
         <span class="n" id="notaCambio"></span>
       </div>
+      <div id="avisoModo" class="aviso" style="margin:14px 0 0"></div>
 
       <h2 class="sep-t">Limitación del hardware</h2>
       <div class="datos"><div class="dato"><span class="k" id="noPuente" style="white-space:normal;line-height:1.6">—</span></div></div>
     </section>
+  </section>
 
-    <section class="vist" id="v-sistema">
-      <div class="cabecera"><h1>Sistema</h1></div>
+  <section class="vist" id="v-sistema">
+    <div class="cabecera"><h1>Sistema</h1></div>
 
-      <h2 class="sep-t">Redes del router</h2>
-      <p style="margin:0 0 10px;color:var(--dim)">Redes a las que la placa puede conectarse. Si el router cambia de nombre o de clave, agréguelo aquí: es lo único que la placa sabe usar para subir a Internet.</p>
-      <div class="roll"><table class="tbl">
-        <thead><tr><th>Nombre</th><th>Fijo a BSSID</th><th></th></tr></thead>
-        <tbody id="redBody"></tbody>
-      </table></div>
-      <p style="margin:8px 0 0;color:var(--dim)">El BSSID es opcional, pero conviene ponerlo: ancla la asociación y evita que, en modo «Mismo SSID», la placa se conecte a su propio punto de acceso en vez de al router.</p>
+    <h2 class="sep-t">Redes del router</h2>
+    <p style="margin:0 0 10px;color:var(--dim)">Redes a las que la placa puede conectarse. Si el router cambia de nombre o de clave, agréguelo aquí: es lo único que la placa sabe usar para subir a Internet.</p>
+    <div class="roll"><table class="tbl">
+      <thead><tr><th>Nombre</th><th>Fijo a BSSID</th><th></th></tr></thead>
+      <tbody id="redBody"></tbody>
+    </table></div>
+    <p style="margin:8px 0 0;color:var(--dim)">El BSSID es opcional, pero conviene ponerlo: ancla la asociación y evita que, en modo «Mismo SSID», la placa se conecte a su propio punto de acceso en vez de al router.</p>
 
-      <div class="datos" style="margin-top:14px">
-        <div class="dato" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
-          <div style="flex:1 1 160px;min-width:0"><label class="ch">SSID del router</label><input id="rSsid" placeholder="Nombre de la red" maxlength="32" autocomplete="off" style="width:100%"></div>
-          <div class="conClave" style="flex:1 1 160px;min-width:0"><label class="ch">Clave (8–63)</label><input id="rClave" type="password" placeholder="••••••••" maxlength="63" autocomplete="off" style="width:100%;padding-right:58px"><button id="rOcultar" type="button">Ver</button></div>
-          <div style="flex:0 1 170px;min-width:0"><label class="ch">BSSID opcional</label><input id="rBssid" class="mono" placeholder="aa:bb:cc:dd:ee:ff" maxlength="17" autocomplete="off" style="width:100%"></div>
-          <div style="display:flex;gap:6px;flex-shrink:0"><button id="rScan" class="p">Escanear redes</button><button id="rAdd" style="flex-shrink:0">Agregar</button></div>
-        </div>
-        <select id="rScanList" hidden style="width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);padding:10px 12px;border-radius:6px;font-size:15px"></select>
-        <div id="redAviso" class="aviso" style="margin:0"></div>
-        <div class="dato" style="align-items:flex-start;border:0;padding-top:0"><span class="k" style="line-height:1.5">Al guardar o quitar una red, la placa busca el router otra vez: la salida a Internet se corta unos segundos y vuelve sola. La red del punto de acceso no se cae y esta página sigue abierta.</span></div>
+    <div class="datos" style="margin-top:14px">
+      <div class="dato" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
+        <div style="flex:1 1 160px;min-width:0"><label class="ch">SSID del router</label><input id="rSsid" placeholder="Nombre de la red" maxlength="32" autocomplete="off" style="width:100%"></div>
+        <div class="conClave" style="flex:1 1 160px;min-width:0"><label class="ch">Clave (8–63)</label><input id="rClave" type="password" placeholder="••••••••" maxlength="63" autocomplete="off" style="width:100%;padding-right:58px"><button id="rOcultar" type="button">Ver</button></div>
+        <div style="flex:0 1 170px;min-width:0"><label class="ch">BSSID opcional</label><input id="rBssid" class="mono" placeholder="aa:bb:cc:dd:ee:ff" maxlength="17" autocomplete="off" style="width:100%"></div>
+        <div style="display:flex;gap:6px;flex-shrink:0"><button id="rScan" class="p">Escanear redes</button><button id="rAdd" style="flex-shrink:0">Agregar</button></div>
       </div>
+      <select id="rScanList" hidden style="width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);padding:10px 12px;border-radius:6px;font-size:15px"></select>
+      <div id="redAviso" class="aviso" style="margin:0"></div>
+      <div class="dato" style="align-items:flex-start;border:0;padding-top:0"><span class="k" style="line-height:1.5">Al guardar o quitar una red, la placa busca el router otra vez: la salida a Internet se corta unos segundos y vuelve sola. La red del punto de acceso no se cae y esta página sigue abierta.</span></div>
+    </div>
 
-      <h2 class="sep-t">Mantenimiento</h2>
-      <div class="datos">
-        <div class="dato" style="align-items:center"><span class="k">Reiniciar el servicio del repetidor. La red se interrumpirá entre 15 y 30 segundos; esta página permanecerá disponible.</span><button id="bSvc" style="flex-shrink:0">Reiniciar</button></div>
-        <div class="dato" style="align-items:center"><span class="k">Apagar y encender la placa. La placa volverá a funcionar en unos 40 segundos y esta página se interrumpirá.</span><button class="p" id="bReb" style="flex-shrink:0">Apagar</button></div>
-      </div>
-    </section>
+    <h2 class="sep-t">Mantenimiento</h2>
+    <div class="datos">
+      <div class="dato" style="align-items:center"><span class="k">Reiniciar el servicio del repetidor. La red se interrumpirá entre 15 y 30 segundos; esta página permanecerá disponible.</span><button id="bSvc" style="flex-shrink:0">Reiniciar</button></div>
+      <div class="dato" style="align-items:center"><span class="k">Apagar y encender la placa. La placa volverá a funcionar en unos 40 segundos y esta página se interrumpirá.</span><button class="p" id="bReb" style="flex-shrink:0">Apagar</button></div>
+    </div>
+    <div id="avisoSvc" class="aviso" style="margin:14px 0 0"></div>
+  </section>
 
-    <section class="vist" id="v-registro">
-      <div class="cabecera"><h1>Registro</h1><div class="st"><div>Últimas líneas del servicio<button id="recargar" style="margin-left:12px;padding:5px 11px;font-size:13px">Recargar</button></div></div>
-      <div id="reg">Cargando…</div>
-    </section>
+  <section class="vist" id="v-registro">
+    <div class="cabecera"><h1>Registro</h1><div class="st"><div>Últimas líneas del servicio<button id="recargar" style="margin-left:12px;padding:5px 11px;font-size:13px">Recargar</button></div></div></div>
+    <div id="reg">Cargando…</div>
+  </section>
 
-    <section class="vist" id="v-consola">
-      <div class="cabecera"><h1>Consola</h1><span class="ay" id="ayuda">33 comandos · solo lectura</span></div>
-      <div class="roll"><table class="tbl"><thead><tr><th>Grupo</th><th>Comando</th><th>Descripción</th></tr></thead><tbody id="cmdBody"></tbody></table></div>
-    </section>
-  </main>
+  <section class="vist" id="v-consola">
+    <div class="cabecera"><h1>Consola</h1><div class="st"><input id="cmdFiltro" type="text" placeholder="Filtrar comandos…" autocomplete="off" style="width:230px"><span class="ay" id="ayuda">33 comandos · solo lectura</span></div></div>
+    <div class="roll"><table class="tbl"><thead><tr><th>Grupo</th><th>Comando</th><th>Descripción</th></tr></thead><tbody id="cmdBody"></tbody></table></div>
+  </section>
+
+</main>
 
   <button id="ver">Ver salida</button>
-  <div id="salida"><div class="cab"><span class="c" id="salCmd">—</span><span class="m" id="salMs"></span><button id="copiar" style="padding:4px 10px;font-size:13px">Copiar</button></div><pre class="mono" id="salTxt"></pre></div>
+  <div id="salida"><div class="cab"><span class="c" id="salCmd">—</span><span class="m" id="salMs"></span><button id="copiar" style="padding:4px 10px;font-size:13px">Copiar</button><button id="cerrarSal" style="padding:4px 10px;font-size:13px">Cerrar</button></div><pre class="mono" id="salTxt"></pre></div>
 
   <script type="module" src="/static/app.js"></script>
 </body>

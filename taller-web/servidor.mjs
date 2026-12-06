@@ -3,12 +3,8 @@
 //   node taller-web/servidor.mjs [puerto]
 //   http://localhost:8090
 //
-// El index.html de esta carpeta es una COPIA de trabajo. La version que corre en
-// la placa es web/frontend/index.html y no se edita desde aca: recien cuando
-// algo quedo bien, el original se copia aca y recien despues se sube con
-// web/desplegar.sh.
-//
-// Sirve web/frontend/ estatico y responde la misma API que el backend Go de la
+// Sirve web/frontend/ (la MISMA fuente que se despliega a la placa: no hay copias
+// que se desincronicen) y responde la misma API que el backend Go de la
 // placa (ver web/backend/README-API.md) con datos simulados, para poder iterar
 // la interfaz sin cable serie, sin SSH y sin reiniciar la red.
 //
@@ -19,6 +15,7 @@
 //   ?esc=sin-subida   sin red raiz: AP y web arriba, NAT 0, sin internet
 //   ?esc=sin-dns      el bug del hallazgo 12: DHCP y NAT bien, sin socket en :53
 //   ?esc=ap-caido     hostapd muerto
+//   ?esc=sin-servicio el servicio del repetidor detenido con todo lo demas en verde
 //   ?esc=reloj        todo bien pero el reloj corrido
 //   ?lat=1500         retarda cada respuesta, para ver los estados de carga
 
@@ -27,7 +24,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FRONTEND = fileURLToPath(new URL('.', import.meta.url));
+const FRONTEND = fileURLToPath(new URL('../web/frontend/', import.meta.url));
 const PUERTO = Number(process.argv[2]) || 8090;
 
 const MIME = {
@@ -133,6 +130,7 @@ function status(esc) {
     s.salud.reloj_estado = 'desfasado';
     s.salud.hora = '2026-08-01 09:14:52 CST';
   }
+  if (esc === 'sin-servicio') s.salud.servicio = 'inactive';
 
   // Lo que el AP le puede decir del trafico que atraviesa. Va al final y no
   // dentro del literal porque tiene que leer s ya armado, con los recortes de
@@ -193,6 +191,15 @@ function diagnostico(s) {
       'Revise el cable de red del router y reinicie el router.',
       'Pulse «Reiniciar» en la sección Sistema (apartado Mantenimiento): vuelve a armar la traducción de direcciones.',
       'Revise el detalle de comprobaciones al final de esta misma página, que señala qué comprobación concreta falla.',
+    ];
+  } else if (['inactive', 'failed', 'not-found'].includes(sal.servicio)) {
+    d.motivo = 'servicio_detenido';
+    d.titulo = 'El servicio del repetidor está detenido';
+    d.detalle = 'La red del punto de acceso y esta página siguen funcionando, pero el servicio que mantiene la conexión con el router está detenido. Mientras la placa no se reinicie el enlace sigue, pero si se cae no se reconectará sola.';
+    d.pasos = [
+      'Pulse «Reiniciar» en la sección Sistema de esta misma página (apartado Mantenimiento).',
+      'Compruebe en el detalle de comprobaciones, al final de la página, que la fila «Servicio del repetidor» pasa a Correcto.',
+      'Si vuelve a detenerse, reinicie la placa: al encender, el servicio arranca solo.',
     ];
   } else if (sal.dns === false) {
     d.motivo = 'sin_dns';
@@ -460,6 +467,8 @@ const auth = (req, res) => {
 async function servirEstatico(req, res, url) {
   let ruta = decodeURIComponent(url.pathname);
   if (ruta === '/' || ruta === '') ruta = '/index.html';
+  // El backend Go monta web/frontend/ bajo /static/: el mock hace lo mismo
+  if (ruta.startsWith('/static/')) ruta = ruta.slice('/static/'.length);
   const destino = join(FRONTEND, normalize(ruta).replace(/^(\.\.[/\\])+/, ''));
   if (!destino.startsWith(FRONTEND)) { res.writeHead(403).end('fuera del frontend'); return; }
   try {
@@ -529,19 +538,25 @@ createServer(async (req, res) => {
       ],
       aviso_puente: 'El modo «misma IP del router» no es compatible con esta placa: los tres controladores wifi (rt2800usb, Unisoc y rtl8192eu) responden «Device does not allow enslaving to a bridge». Además, un punto de acceso que repite el nombre del router sin un puente real actúa como señuelo e interrumpe la conexión a Internet de los equipos que se asocien, por lo que ha sido descartado por seguridad.',
       modo: b.modoCfg.modo, banda: b.modoCfg.banda,
-      ssid_indep: b.indep.ssid, pass_indep: b.indep.pass,
+      ssid_indep: b.indep.ssid, pass_indep_cargada: !!b.indep.pass,
       subnet: '10.42.0.0/24', rango_dhcp: '10.42.0.10 - 10.42.0.254', lease: '12h', ip_ap: '10.42.0.1',
     });
   }
   if (p === '/api/modo-indep' && req.method === 'POST') {
     const ent = await post();
     const ssid = String(ent.ssid ?? '').trim();
-    const pass = String(ent.pass ?? '');
+    let pass = String(ent.pass ?? '').trim();
+    // R-06 (espejo del backend): clave vacia = mantener la actual.
+    if (pass === '') {
+      if (!b.indep.pass) return json(res, { error: 'falta la clave de la red independiente' }, 400);
+      pass = b.indep.pass;
+    }
     if (ssid.length < 1 || ssid.length > 32) return json(res, { error: 'el nombre de red debe tener entre 1 y 32 caracteres' }, 400);
     if (/["\\\n\r\t]/.test(ssid)) return json(res, { error: 'el nombre de red tiene caracteres no permitidos' }, 400);
     if (pass.length < 8 || pass.length > 63) return json(res, { error: 'la clave debe tener entre 8 y 63 caracteres' }, 400);
-    if (/["\\\n\r\t]/.test(pass)) return json(res, { error: 'la clave tiene caracteres no permitidos' }, 400);
-    return json(res, { status: 'guardado', aplicar: 'hace falta aplicar los cambios para que el AP lo tome' });
+    if (/["\\\n\r\t$`;|&<>()#]/.test(pass)) return json(res, { error: 'la clave tiene caracteres no permitidos' }, 400);
+    b.indep.ssid = ssid; b.indep.pass = pass;
+    return json(res, { status: 'aplicando', nota: 'La red se corta unos segundos mientras se reconfigura.' });
   }
   if (p === '/api/modo' && req.method === 'POST') {
     const ent = await post();
@@ -568,7 +583,7 @@ createServer(async (req, res) => {
   }
   if (p === '/api/logs' && req.method === 'GET') return json(res, { log: LOG });
   if (p === '/api/redes' && req.method === 'GET') {
-    // El indice se recalcula en cada GET porque puede haber次元=borrado algo, y
+    // El indice se recalcula en cada GET porque puede haberse borrado algo, y
     // el boton "Quitar" manda ese indice: si se quedara pegado, el segundo
     // borrado en el mock borraria la fila equivocada.
     REDES.forEach((r, i) => (r.indice = i));
@@ -622,6 +637,6 @@ createServer(async (req, res) => {
   console.log('frontend del repetidor (mock, no toca la placa)');
   console.log('  ' + base);
   console.log('  clave: josecri.24');
-  console.log('  escenarios: ' + ['ok', 'degradado', 'sin-subida', 'sin-dns', 'ap-caido', 'reloj'].map((e) => `${base}/?esc=${e}`).join('  '));
+  console.log('  escenarios: ' + ['ok', 'degradado', 'sin-subida', 'sin-dns', 'ap-caido', 'sin-servicio', 'reloj'].map((e) => `${base}/?esc=${e}`).join('  '));
   console.log('  lento:   ' + base + '/?lat=1500');
 });

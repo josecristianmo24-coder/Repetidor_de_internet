@@ -16,8 +16,11 @@ Este proyecto convierte una Orange Pi Zero 3 (Allwinner H616, 4 GiB) en un repet
 - **Gestión de redes** del router (CRUD + escaneo + BSSID)
 
 Arquitectura: La placa tiene dos interfaces WiFi:
-- `wlx000c43af05e7` (USB, RT2800USB) → **uplink** (cliente del router)
-- `wlan0` (integrada, XR829) → **AP** (punto de acceso local)
+- `wlxc83a35ae2b24` (USB, AIC8800D80) → **uplink** (cliente del router)
+- `wlan0` (integrada, Unisoc UWE5622) → **AP** (punto de acceso local)
+
+El dongle Ralink RT3070 (`wlx000c43af05e7`) sigue vivo y queda **como reserva**,
+sin conectar: el AIC8800D80 dio mejor señal y reemplazó al RT3070 como subida.
 
 ---
 
@@ -26,15 +29,16 @@ Arquitectura: La placa tiene dos interfaces WiFi:
 | Componente | Estado |
 |------------|--------|
 | Placa | Orange Pi Zero 3, Allwinner H616, 4 GiB, aarch64 |
-| Sistema | Armbian 26.5.1 `bookworm`, kernel 6.18.33-current-sunxi64 |
-| Consola | `/dev/ttyS0` a 38400 8N1 (kernel dice 115200 pero getty va a 38400) |
+| Sistema | Armbian 26.8.3 `bookworm`, kernel 6.18.44-current-sunxi64 |
+| Consola | `/dev/ttyS0` a 115200 8N1 |
 | Acceso | usuario `jose`, con `sudo` sin clave |
-| Red | Uplink en `192.168.0.8/24`, AP en `10.42.0.1/24` |
+| Red | Uplink DHCP — última medición `192.168.0.4/24` (2026-12-03 17:06, serie; vigente hasta próximo DHCP), AP `10.42.0.1/24` (fijo) |
 | Repetidor | Operativo (ver `docs/04-repetidor.md`) |
-| Modos | `ssid_indep` hoy (AP `ARRIS-72F2 2DO PISO`); `mismo_ssid` disponible |
+| Autosanación | Un solo supervisor del uplink (hallazgo 29) y **el AP propio jamás como red de subida** (hallazgo 30): [E: 300/300 pings, 0% pérdida, 2026-12-03 20:53, serie | vigente mientras no se reagregue el SSID local]. Cooldowns 120/60 s (revertidos el 4-dic, hallazgo 31; backup `20261204-063552` restaurado el 4-dic, hallazgo 32). |
+| Modos | SSID `ARRIS-72F2 2DO PISO` observado por serie 2026-12-03; modo vigente: ver `modo.conf`; `mismo_ssid` disponible |
 | Web UI | `http://<ip-uplink>:8080` (LAN) / `http://10.42.0.1:8080` (AP), con clave |
 | Arranque | Automático por niveles (ver sección Arranque por niveles) |
-| Ubicación | Ajijic, Guadalajara, Jalisco → `America/Mexico_City`, regdom `MX` |
+| Ubicación | Ajijic, Guadalajara, Jalisco → `America/Mexico_City` (verificada); `iw reg get` reporta `US` |
 
 Probado de punta a punta desde un cliente real: la notebook conectada al AP resuelve DNS, navega y baja la latencia de 114–281 ms (router 2.4 GHz) a 34–38 ms (repetidor 5 GHz).
 
@@ -54,12 +58,16 @@ nohup python3 opi-serial.py >/tmp/opencode/opi-daemon.err 2>&1 &
 ./opi.sh "uname -r"
 ```
 
+Atajo recomendado (sesión `screen` nombrada): `OPI_SUDO_PASS='...' ./opi-consola diag`. Ver `docs/02-herramientas.md`.
+
+> Estado desplegado (2026-12-04): rollback full al backup **pre-watchdog** (`20261129-215332`). [E: 300/300 pings, 0% pérdida, serie, 16:31 | vigente hasta nueva medición]. El panel/webui quedó en la versión del 29-nov; estos docs describen mejoras posteriores no desplegadas.
+
 Si no estás logueado todavía, la entrada es `jose` + tu clave. Ver `docs/01-placa-y-consola.md`.
 
 Para ver la consola en vivo, como `screen`:
 
 ```bash
-sudo screen /dev/ttyUSB0 38400
+sudo screen /dev/ttyUSB0 115200
 ```
 
 **Ojo:** `screen` y el daemon no pueden usar el puerto a la vez. Si el daemon está corriendo, cerrá `screen` primero (o viceversa).
@@ -71,7 +79,7 @@ sudo screen /dev/ttyUSB0 38400
 | Documento | Qué cubre |
 |-----------|-----------|
 | `README-ESTABLE.md` | **Lo fijo**: puertas de entrada, niveles de arranque, reglas de oro y coordenadas que no cambian |
-| `README-DEPLOY.md` | Cómo llevar cambios a la placa, comprobarlos y hacer rollback |
+| `README-DEPLOY.md` | Cómo llevar cambios a la placa, comprobarlos y restaurar respaldos |
 | `docs/00-mapa-de-navegacion.md` | Mapa de navegación: dónde vive cada pieza, las 3 puertas de entrada y cómo ver la Orange |
 | `docs/01-placa-y-consola.md` | Hardware, cableado del serial, cómo entrar y qué hacer si no entra |
 | `docs/02-herramientas.md` | Los 4 scripts, cómo se relacionan y los bugs que se arreglaron |
@@ -84,7 +92,9 @@ sudo screen /dev/ttyUSB0 38400
 
 El estado real de las piezas de la placa está en `docs/04-repetidor.md#servicio` y el contrato de la API en `/opt/orangepi-repeter/webui/backend/README-API.md`.
 
-Todo lo que dice esta documentación está **verificado contra la placa**. Lo que no se pudo comprobar está marcado como tal.
+La documentación se contrastó contra la placa por serie el 2026-10-22. Lo que
+describe un estado pasado se marca como histórico; lo que no se pudo comprobar
+queda dicho explícitamente.
 
 ---
 
@@ -110,7 +120,7 @@ Con eso, en un lugar nuevo:
 - Si hay una red raíz alcanzable (la de casa, o cualquiera guardada en `redes.conf`), a los ~40 s la repite con NAT normal (web en `http://<ip-uplink>:8080`; la IP la asigna el router por DHCP y puede cambiar).
 - Si **no** hay ninguna, el AP de configuración sale igual (SSID del modo vigente, subred `10.42.0.1`), se entra a la web desde el AP (`http://10.42.0.1:8080`), se configura lo que haga falta, y al reiniciar con la subida presente queda todo armado. `wpa_supplicant` queda corriendo: si la red raíz aparece más tarde, la placa se asocia sola.
 
-Los niveles los ejecutan los scripts `scripts/conectar-wifi.sh` (N2) y `scripts/iniciar-hotspot.sh` (N3), que en la placa están en `/opt/orangepi-repeter/scripts/` y se reflejan en este repo. Ver [hallazgo 17](docs/05-hallazgos-y-problemas.md#17-sin-red-raíz-la-cadena-de-arranque-cortaba-y-la-placa-quedaba-inalcanzable).
+Los niveles los ejecutan los scripts `scripts/conectar-wifi.sh` (N2) y `scripts/iniciar-hotspot.sh` (N3), que en la placa están en `/opt/orangepi-repeter/scripts/` y se reflejan en este repo. Ver [hallazgo 17](docs/05-hallazgos-y-problemas.md#17-sin-red-raíz-la-cadena-de-arranque-cortaba-la-placa-quedaba-inalcanzable).
 
 ---
 
@@ -119,8 +129,8 @@ Los niveles los ejecutan los scripts `scripts/conectar-wifi.sh` (N2) y `scripts/
 `http://<ip-uplink>:8080` (y `http://10.42.0.1:8080` desde el AP, aunque no haya subida) — pide una clave antes de entrar. Backend en Go que solo lee estado y configuración; no ejecuta los scripts de red.
 
 - **Estado**: tablero con comprobaciones reales (subida, internet, AP, DHCP, DNS, servicio, reloj), interfaces, señal y datos de la placa.
-- **Modo y banda**: cambio entre `mismo_ssid` y `ssid_indep`, banda 5 GHz/2.4 GHz. Cada cambio reinicia la red 15–30 segundos. Si la placa no vuelve, hace rollback solo.
-- **Consola**: barra fija abajo con los 33 comandos de **solo lectura** en lista blanca. Escribí parte del nombre y Enter; ↑↓ entre resultados; el historial anda con ↑. La salida es solo texto: no ejecuta nada arbitrario.
+- **Modo y banda**: cambio entre `mismo_ssid` y `ssid_indep`, banda 5 GHz/2.4 GHz. Cada cambio reinicia el servicio de red: se caen la subida y el AP (15–30 segundos) y la web sigue arriba. No hay rollback automático: lo que protege son los respaldos de `web/desplegar.sh`.
+- **Consola**: barra fija abajo con los 33 comandos de **solo lectura** en lista blanca. Escribí parte del nombre y Enter; ↑↓ entre resultados; el historial anda con ↑. La salida es solo texto: no ejecuta nada arbitrario. Los comandos de la subida (`subida_link` y `subida_info`) fallaban por el [hallazgo 19](docs/05-hallazgos-y-problemas.md); se corrigieron el 22-oct-2026 para que usen la interfaz detectada.
 - **Clientes / Registro / Sistema**: tabla de asociados, log del servicio y mantenimiento (reiniciar servicio, apagar placa).
 
 La autenticación es cookie `HttpOnly`/`SameSite`, sesión de 12 h en memoria, hash SHA-256 de la clave en `webauth.conf` y un limitador de 6 intentos por IP cada 10 minutos.
@@ -138,10 +148,10 @@ Ya está probado el camino completo desde un **cliente real** (la notebook, y el
 Pendiente real, en orden:
 
 1. **Prueba con un teléfono en el segundo piso.** La que da la última palabra sobre cobertura: si desde el segundo piso la 5 GHz llega, se queda; si no, se cambia a 2.4 GHz canal 11 desde la web. El AP en 5 GHz rinde más pero llega menos.
-2. **Hoy está en `ssid_indep` (`ARRIS-72F2 2DO PISO`).** Se probó y se volvió varias veces de ida y vuelta con `mismo_ssid`: un nombre distinto obliga a escribir la clave **una vez por equipo** (un SSID nuevo no hereda el password guardado de otra red). Para "no digitar nada" y elegir por señal conviene una sola red (`mismo_ssid`); se sabe que se está en el repetidor cuando el equipo muestra **5 GHz** (el router es solo 2.4 GHz). La opción `ssid_indep` queda cargada y a un clic en la web por si se prefiere; el bug que perdió un SSID con espacios se corrigió ([hallazgo 16](docs/05-hallazgos-y-problemas.md#16-valores-con-espacios-en-modoconf-se-rompían-el-ap-salía-con-ssid-repeater)).
+2. **[SSID observado 2026-12-03 por serie] Está en `ssid_indep` (`ARRIS-72F2 2DO PISO`).** Se probó y se volvió varias veces de ida y vuelta con `mismo_ssid`: un nombre distinto obliga a escribir la clave **una vez por equipo** (un SSID nuevo no hereda el password guardado de otra red). Para "no digitar nada" y elegir por señal conviene una sola red (`mismo_ssid`); se sabe que se está en el repetidor cuando el equipo muestra **5 GHz** (el router es solo 2.4 GHz). La opción `ssid_indep` queda cargada y a un clic en la web por si se prefiere; el bug que perdió un SSID con espacios se corrigió ([hallazgo 16](docs/05-hallazgos-y-problemas.md#16-valores-con-espacios-en-modoconf-se-rompían-el-ap-salía-con-ssid-repeater)).
 3. **Dejar todo el tiempo por niveles.** El [arranque por niveles](#arranque-por-niveles) ya está implementado y probado: con o sin red raíz, el AP y la web salen siempre. La prueba que falta es en el segundo piso (cobertura de la 5 GHz).
 
-Por el arranque por niveles, **el cable TTL ya no es obligatorio para el día a día**: si la placa prende sin red raíz (por ejemplo, recién mudada a otro lugar), el AP de configuración sale igual y se arregla desde la web (`10.42.0.1:8080`). El serial queda como respaldo de emergencia si algo del hardware falla o si la web misma no levanta.
+Para **gestionar la placa usa solo la consola serie TTL** (`./opi-consola`), no el WiFi del AP: al entrar por el AP en sesiones previas la laptop volvió al router y se perdió `10.42.0.1` [E: nmcli/ping, 2026-12-02 | vigente hasta nueva directiva]. El AP es el servicio para los clientes y el arranque por niveles lo mantiene arriba sin red raíz; la web solo muestra/configura estado. Ver `docs/07-protocolo-serial-y-evidencias.md`.
 
 ---
 
@@ -153,12 +163,13 @@ README-DEPLOY.md    cómo llevar cambios a la placa, comprobarlos y revertir
 comandos.txt        referencia rápida de comandos
 opi-serial.py       daemon: posee el puerto serie y graba todo lo que llega
 opi-ctl.py          cliente del daemon (enviar, ver logs, estado)
+opi-consola.sh      atajo: sesion screen nombrada, send/diag/shot (symlink: ./opi-consola)
 opi-expect.py       mandar comandos y esperar su resultado de verdad
 opi.sh              atajo: ./opi.sh "uname -r"
 opi-login.sh        login por turnos, probando usuario/clave
 scripts/            espejo de conectar-wifi.sh e iniciar-hotspot.sh (deploy)
 web/                backend Go (internal/) + frontend ES6 + desplegar.sh
-taller-web/         mock de diseño con Node (no se despliega a la placa)
+taller-web/         mock y pruebas del frontend con Node (no se despliega a la placa)
 docs/               documentación (00 mapa … 06 mantenimiento)
 ```
 
@@ -226,5 +237,5 @@ Si ni el backend ni el cable serial responden, el cable TTL es el acceso de emer
 
 - **No editar en la placa.** Todo cambio entra por el repo y `desplegar.sh`. Editar arriba se pierde en el siguiente despliegue.
 - **No exponer `:8080` fuera de la LAN.** La red del AP es HTTP y abierta a quien se conecte, y la cookie no lleva `Secure` a propósito.
-- **No agregar modo puente.** No existe a propósito: ninguno de los tres drivers de la placa deja crear un bridge L2, y simularlo sería un señuelo que corta la red de quien se conecte. Ver `docs/05-hallazgos-y-problemas.md`.
+- **No agregar modo puente.** No existe a propósito: los tres drivers probados (rt2800usb, Unisoc y rtl8192eu) no dejan crear un bridge L2, y simularlo sería un señuelo que corta la red de quien se conecte. El driver del AIC8800D80 (en servicio según serie 2026-12-03 17:06) nunca se probó en bridge. Ver `docs/05-hallazgos-y-problemas.md`.
 - **No romper la cadena de arranque por niveles.** El AP y la web tienen que salir siempre, haya o no red raíz. Un cambio en el backend que dependa de la subida rompe la red de configuración y deja la placa inalcanzable.

@@ -1,0 +1,17 @@
+# Reglas udev para los dongles AIC8800 (aicsemi) que arrancan como pendrive.
+#
+# El dongle nace como memoria USB (MSC) con el instalador de Windows; en
+# Linux basta un eject para que el chip se cambie al modo WiFi y el driver
+# aic8800_fdrv lo tome solo. Sin esta regla hay que ejectar a mano.
+#
+# Instalacion en la placa:
+#   sudo cp scripts/aic-udev.rules /etc/udev/rules.d/aic.rules
+#   sudo udevadm control --reload
+#
+# 5721/5723/5724: IDs transitorios de los dongles AIC v1 (AIC/Tenda/UGreen).
+# 572f: modo MSC del dongle Steren (AIC8800D80); tras el eject pasa por
+#       8d80 y termina en 368b:8d8e (ver docs/05, hallazgo 18).
+KERNEL=="sd*", ATTRS{idVendor}=="a69c", ATTRS{idProduct}=="5721",  SYMLINK+="aicudisk", RUN+="/usr/bin/eject /dev/%k"
+KERNEL=="sd*", ATTRS{idVendor}=="a69c", ATTRS{idProduct}=="5723",  SYMLINK+="tendaudisk", RUN+="/usr/bin/eject /dev/%k"
+KERNEL=="sd*", ATTRS{idVendor}=="a69c", ATTRS{idProduct}=="5724",  SYMLINK+="ugreenudisk", RUN+="/usr/bin/eject /dev/%k"
+KERNEL=="sd*", ATTRS{idVendor}=="a69c", ATTRS{idProduct}=="572f",  SYMLINK+="sterenudisk", RUN+="/usr/bin/eject /dev/%k"

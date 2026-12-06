@@ -14,26 +14,31 @@ como *no verificado*.
 | SoC | Allwinner **H616** (detectado por U-Boot como `1823`, `SUN50I`) |
 | Nombre comercial | H618 — la placa se anuncia como H618 y el DTB es `sun50i-h618-orangepi-zero3.dtb`, pero el chip se identifica como H616 |
 | CPU | 4x Cortex-A53 |
-| RAM | 4 GiB LPDDR4 (lo confirma `DRAM: 4096 MiB` al bootear) |
-| Almacenamiento | microSD (bootea desde `MMC1`) + 16 MB SPI flash |
+| RAM | 4 GiB LPDDR4 (lo confirma `DRAM: 4096 MiB` al bootear; `MemTotal: 4013584 kB` medido el 22-oct-2026) |
+| Almacenamiento | microSD (bootea desde `MMC1`); 16 MB SPI flash *— no verificado en esta auditoría* |
 | Ethernet | gigabit, interfaz `end0` |
 | WiFi interno | Unisoc UWE5622 / AW859A, interfaz `wlan0`, 2.4 + 5 GHz |
-| Bluetooth | 5.0 |
-| Video | micro-HDMI, TV-OUT por header de 13 pines |
+| Bluetooth | 5.0 *— no verificado en esta auditoría* |
+| Video | micro-HDMI, TV-OUT por header de 13 pines *— no verificado en esta auditoría* |
 
 ### Interfaces de red
 
 | Interfaz | Qué es | Driver | Bandas |
 | --- | --- | --- | --- |
 | `end0` | Ethernet gigabit | `sunxi_gmac` | — |
-| `wlan0` | WiFi interno AW859A | `unisoc_wifi` / `sprdwl_ng` | 2.4 + 5 GHz |
-| `wlx000c43af05e7` | dongle USB Ralink RT3070 | `rt2800usb` | 2.4 GHz |
-| `wlxccbabd6ea9e9` | dongle USB TP-Link TL-WN823N | `rtl8192eu` | 2.4 GHz |
+| `wlan0` | WiFi interno AW859A (Unisoc UWE5622) | `unisoc_wifi` / `sprdwl_ng` | 2.4 + 5 GHz |
+| `wlxc83a35ae2b24` | dongle USB AIC8800D80 (en servicio, subida) | `aic8800_fdrv` | 2.4 + 5 GHz |
+| `wlx000c43af05e7` | dongle USB Ralink RT3070 (vivo, en reserva sin conectar) | `rt2800usb` | 2.4 GHz |
+| `wlxccbabd6ea9e9` | dongle USB TP-Link TL-WN823N (repuesto) | `rtl8192eu` | 2.4 GHz |
 
-Los dos dongles son plug-and-play: el kernel los reconoce al enchufarlos y
-crean la interfaz solos. El nombre `wlx...` se deriva de la MAC.
+El nombre `wlx...` se deriva de la MAC de cada dongle. Los dongles Ralink y
+TP-Link son plug-and-play: el kernel los reconoce al enchufarlos. El AIC8800D80
+no: requiere el driver DKMS y las reglas udev de `scripts/aic-udev.rules`
+(ver [hallazgo 18](05-hallazgos-y-problemas.md#18-dongle-wifi-usb-steren-aic8800d80-dos-parches-al-driver-dkms)).
 
-Los tres radios soportan modo AP (verificado con `iw phy <n> info`).
+Los radios probados en modo AP soportan AP (verificado con `iw phy <n> info`).
+Del AIC8800D80 no se ha probado modo AP. Las bandas de `wlan0` (phy1) y del
+AIC8800D80 (phy0: 2.4 y 5 GHz) se confirmaron con `iw phy` el 22-oct-2026.
 
 ---
 
@@ -97,8 +102,9 @@ orangepizero3 login: jose
 Contraseña: <tu clave>
 ```
 
-Host: `orangepizero3`. Usuario: `jose`. La clave **no** está guardada en ningún
-archivo de este repo a propósito.
+Host: `orangepizero3`. Usuario: `jose`. La clave del proyecto sí aparece en
+otros documentos de este repo (`README-ESTABLE.md`, `comandos.txt`) por diseño
+de este laboratorio; acá no se repite.
 
 El usuario `jose` tiene `sudo` sin clave (regla en `/etc/sudoers.d`),
 pero **no** está en el grupo `sudo`.

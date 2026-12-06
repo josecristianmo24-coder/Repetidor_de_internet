@@ -1,0 +1,938 @@
+{
+  "opi-ctl.py": {
+    "mtime": 1790472157.5098267,
+    "seen": 1792550172.2487679,
+    "ast_hash": "ef8bc010bb8ec167847825fc182dc6e5",
+    "semantic_hash": "ef8bc010bb8ec167847825fc182dc6e5"
+  },
+  "opi-expect.py": {
+    "mtime": 1790543779.6459665,
+    "seen": 1792550172.2487733,
+    "ast_hash": "b0c2d27e00b26b04a980124ae51fed28",
+    "semantic_hash": "b0c2d27e00b26b04a980124ae51fed28"
+  },
+  "opi-login.sh": {
+    "mtime": 1790471465.5019124,
+    "seen": 1792550172.248776,
+    "ast_hash": "6a124f662c866ad153ca636c809b1fea",
+    "semantic_hash": "6a124f662c866ad153ca636c809b1fea"
+  },
+  "opi-serial.py": {
+    "mtime": 1790542993.2872233,
+    "seen": 1792550172.2487772,
+    "ast_hash": "7c1dfd91d18ea3f888fc5e670d7cfb8f",
+    "semantic_hash": "7c1dfd91d18ea3f888fc5e670d7cfb8f"
+  },
+  "opi.sh": {
+    "mtime": 1790543786.6902928,
+    "seen": 1792550172.2487786,
+    "ast_hash": "515decb7363cc1179452c552a6b36788",
+    "semantic_hash": "515decb7363cc1179452c552a6b36788"
+  },
+  "scripts/conectar-wifi.sh": {
+    "mtime": 1796257196.480306,
+    "seen": 1796342890.1270366,
+    "ast_hash": "c623d94e74393e60d9cfe621f525726a",
+    "semantic_hash": ""
+  },
+  "scripts/iniciar-hotspot.sh": {
+    "mtime": 1793580324.0731795,
+    "seen": 1793583245.359282,
+    "ast_hash": "d773d5249a164acca43e05d045bc2bea",
+    "semantic_hash": ""
+  },
+  "taller-web/servidor.mjs": {
+    "mtime": 1792771003.0039706,
+    "seen": 1792771851.0419588,
+    "ast_hash": "cb366ac22d8f4068773a0e3a6c754b46",
+    "semantic_hash": ""
+  },
+  "taller-web/verificar.mjs": {
+    "mtime": 1791000304.2744095,
+    "seen": 1792550172.2487826,
+    "ast_hash": "77d2764a410905b5d5d66185397328ce",
+    "semantic_hash": "77d2764a410905b5d5d66185397328ce"
+  },
+  "web/backend/go.mod": {
+    "mtime": 1790987249.1103451,
+    "seen": 1792550172.2487836,
+    "ast_hash": "f372296759941dca9f027a8122fe576a",
+    "semantic_hash": "f372296759941dca9f027a8122fe576a"
+  },
+  "web/backend/internal/auth/auth.go": {
+    "mtime": 1792765092.7511742,
+    "seen": 1792766580.678162,
+    "ast_hash": "5e8ed6c5b237ba2ce6a0bb0ad0108ae3",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/config/config.go": {
+    "mtime": 1795480359.727435,
+    "seen": 1796342890.1270492,
+    "ast_hash": "1acb755fc831a28ebf957c7dceee86f9",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/handlers/auth.go": {
+    "mtime": 1792763254.476968,
+    "seen": 1792766580.6781683,
+    "ast_hash": "ec715272c894a63aec30667195ab18ff",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/handlers/handlers.go": {
+    "mtime": 1792770762.4886057,
+    "seen": 1792771851.0419729,
+    "ast_hash": "ea8a3c6fe8606195d40bde128418d0ce",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/handlers/redes.go": {
+    "mtime": 1792763631.659687,
+    "seen": 1792766580.678172,
+    "ast_hash": "34bdf5e217b6d7520984af3a739c1004",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/handlers/terminal.go": {
+    "mtime": 1792763654.9103987,
+    "seen": 1792766580.6781735,
+    "ast_hash": "3a762dd08901b37d1659389236c4a4fb",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/models/models.go": {
+    "mtime": 1790992715.1441865,
+    "seen": 1792550172.248791,
+    "ast_hash": "2f4b8bcfd69f4774e1b6a20918dfddfb",
+    "semantic_hash": "2f4b8bcfd69f4774e1b6a20918dfddfb"
+  },
+  "web/backend/internal/service/service.go": {
+    "mtime": 1796257886.1249413,
+    "seen": 1796342890.1270607,
+    "ast_hash": "da4bd405d0c242cbbaf764735b5ff23a",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/service/service_test.go": {
+    "mtime": 1796257489.791346,
+    "seen": 1796342890.127062,
+    "ast_hash": "139719334f42eea7f75d290346aa6c58",
+    "semantic_hash": ""
+  },
+  "web/backend/main.go": {
+    "mtime": 1790992899.7328284,
+    "seen": 1792550172.248794,
+    "ast_hash": "ecf324200cf7178a6dd950d48e4732c1",
+    "semantic_hash": "ecf324200cf7178a6dd950d48e4732c1"
+  },
+  "web/desplegar.sh": {
+    "mtime": 1792770933.0429356,
+    "seen": 1792771851.0419853,
+    "ast_hash": "ce4e7a99b4bce1196f4f4bb0d8a38dcf",
+    "semantic_hash": ""
+  },
+  "web/frontend/api.js": {
+    "mtime": 1792764158.805351,
+    "seen": 1792766580.6781821,
+    "ast_hash": "981a9b36928f9f230bf94711375e1609",
+    "semantic_hash": ""
+  },
+  "web/frontend/app.js": {
+    "mtime": 1795748320.4669807,
+    "seen": 1796342890.127068,
+    "ast_hash": "ba52b6f8f26db55116f666c6506c0df9",
+    "semantic_hash": ""
+  },
+  "web/frontend/dial.js": {
+    "mtime": 1791000151.5045784,
+    "seen": 1792550172.2487984,
+    "ast_hash": "9ac992451460b64dd0407daf8f0bb0fd",
+    "semantic_hash": "9ac992451460b64dd0407daf8f0bb0fd"
+  },
+  "web/frontend/network.js": {
+    "mtime": 1796257606.9601629,
+    "seen": 1796342890.1270704,
+    "ast_hash": "a6cfbfa4380fba80916f3f1ca8c08903",
+    "semantic_hash": ""
+  },
+  "web/frontend/redes.js": {
+    "mtime": 1790997992.6713617,
+    "seen": 1792550172.2488005,
+    "ast_hash": "5676fbfb626d9e8bdda31de2cc064acb",
+    "semantic_hash": "5676fbfb626d9e8bdda31de2cc064acb"
+  },
+  "web/frontend/ui.js": {
+    "mtime": 1790997885.775682,
+    "seen": 1792550172.2488015,
+    "ast_hash": "5321c214c917c38a84cf548381ed8e8c",
+    "semantic_hash": "5321c214c917c38a84cf548381ed8e8c"
+  },
+  "AGENTS.md": {
+    "mtime": 1792550254.1629674,
+    "seen": 1792712308.4391253,
+    "ast_hash": "12e1a47fad4ec09bce82291270525687",
+    "semantic_hash": ""
+  },
+  "README-DEPLOY.md": {
+    "mtime": 1796342837.2738562,
+    "seen": 1796342890.1270761,
+    "ast_hash": "4a78fd0229196a521fc65c47ba626c02",
+    "semantic_hash": ""
+  },
+  "README-ESTABLE.md": {
+    "mtime": 1796342837.2736862,
+    "seen": 1796342890.1270773,
+    "ast_hash": "5cf71098622575f2f058dd38a1b551d0",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796342837.2735386,
+    "seen": 1796342890.1270788,
+    "ast_hash": "0ee5d1f92fc5f5b27c4782b14fbb0922",
+    "semantic_hash": ""
+  },
+  "comandos.txt": {
+    "mtime": 1792780930.8385255,
+    "seen": 1793583245.3593204,
+    "ast_hash": "94fe3fa9e7270f64286fe3998da7f3ae",
+    "semantic_hash": ""
+  },
+  "docs/00-mapa-de-navegacion.md": {
+    "mtime": 1796339882.2828844,
+    "seen": 1796342890.1271574,
+    "ast_hash": "f8d150f7a2b79eeb23dba86dd6d6c77d",
+    "semantic_hash": ""
+  },
+  "docs/01-placa-y-consola.md": {
+    "mtime": 1792723096.3816895,
+    "seen": 1792756919.1349638,
+    "ast_hash": "da6def47ec7511ea0b8d383732c39345",
+    "semantic_hash": ""
+  },
+  "docs/02-herramientas.md": {
+    "mtime": 1796339882.2831578,
+    "seen": 1796342890.1271603,
+    "ast_hash": "59f32dea0d67741f709388aef2323e5d",
+    "semantic_hash": ""
+  },
+  "docs/03-diagnostico.md": {
+    "mtime": 1796339882.2835054,
+    "seen": 1796342890.1271615,
+    "ast_hash": "17c2fd546268486330a070e2575981d4",
+    "semantic_hash": ""
+  },
+  "docs/04-repetidor.md": {
+    "mtime": 1796342837.2740355,
+    "seen": 1796342890.1271632,
+    "ast_hash": "2229d137a29285dcc4ae7618ab40765e",
+    "semantic_hash": ""
+  },
+  "docs/05-hallazgos-y-problemas.md": {
+    "mtime": 1796342837.2729146,
+    "seen": 1796342890.1271641,
+    "ast_hash": "40b745ec0c2605a9aed85558cc9212a8",
+    "semantic_hash": ""
+  },
+  "docs/06-mantenimiento-del-sistema.md": {
+    "mtime": 1796339882.2853837,
+    "seen": 1796342890.1271656,
+    "ast_hash": "e4b4f23d89cc579ac1a0a1ec12b71555",
+    "semantic_hash": ""
+  },
+  "orange_pi_zero_3_repeater_dashboard.html": {
+    "mtime": 1790629202.1633637,
+    "seen": 1792550172.2488143,
+    "ast_hash": "9c072e3a5534c68e0b07bab10a3dea7f",
+    "semantic_hash": "9c072e3a5534c68e0b07bab10a3dea7f"
+  },
+  "taller-web/README.md": {
+    "mtime": 1796339882.2856703,
+    "seen": 1796342890.1271937,
+    "ast_hash": "4adecac8616d8ef25480d04cc49fb28b",
+    "semantic_hash": ""
+  },
+  "web/README.md": {
+    "mtime": 1796339757.504629,
+    "seen": 1796342890.1271951,
+    "ast_hash": "0abcb79a277910c69f8f35963f98b90b",
+    "semantic_hash": ""
+  },
+  "web/backend/README-API.md": {
+    "mtime": 1792771038.0654492,
+    "seen": 1792771851.0420368,
+    "ast_hash": "9fbf0d7c5f6f700fac86ce3812a6c265",
+    "semantic_hash": ""
+  },
+  "web/frontend/index.html": {
+    "mtime": 1795748277.6140692,
+    "seen": 1796342890.1272008,
+    "ast_hash": "c28248dfa95e5a560d8b2fd21e4075f7",
+    "semantic_hash": ""
+  },
+  "web/frontend/favicon.svg": {
+    "mtime": 1790997794.5505106,
+    "seen": 1792550172.2488203,
+    "ast_hash": "2ad7c04876b894bd93b4f7c4622a3d20",
+    "semantic_hash": "2ad7c04876b894bd93b4f7c4622a3d20"
+  },
+  "web/backend/internal/config/config_test.go": {
+    "mtime": 1795480393.616606,
+    "seen": 1796342890.127051,
+    "ast_hash": "6f9d745f224456136d81c580dae2de82",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/00-mandato.md": {
+    "mtime": 1792718064.2269285,
+    "seen": 1792722438.1104355,
+    "ast_hash": "b17809192d6b7b69704a256ff665888b",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/discrepancias.md": {
+    "mtime": 1792758534.9736853,
+    "seen": 1792758634.9739056,
+    "ast_hash": "ec44c49f9ad5077d26c07d5d3ee5b111",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/evidencias.md": {
+    "mtime": 1792757840.1936936,
+    "seen": 1792757945.463406,
+    "ast_hash": "5113f38b805b4d6cf8f0a2a0f81c4568",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/informe-final.md": {
+    "mtime": 1792758599.883843,
+    "seen": 1792758634.973909,
+    "ast_hash": "2c7140c2c3d9571941e94de08956b732",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/inventario.md": {
+    "mtime": 1792718204.9832761,
+    "seen": 1792722438.1104407,
+    "ast_hash": "cc09f5eb3db06d79b4c8721ae5dc5c61",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/tareas.md": {
+    "mtime": 1792758632.5985332,
+    "seen": 1792758634.9739153,
+    "ast_hash": "075bc7688b11905d75a17dcacb022118",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/revision-b03.md": {
+    "mtime": 1792757562.4760287,
+    "seen": 1792757945.4634109,
+    "ast_hash": "bb02050f7648683af985299a377412d7",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-2026-10/revision-b04.md": {
+    "mtime": 1792758265.6881948,
+    "seen": 1792758634.973914,
+    "ast_hash": "8c77940d698bb98535a3652ce8b09a62",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/auth-auth.go": {
+    "mtime": 1792762762.2391646,
+    "seen": 1792766580.67812,
+    "ast_hash": "f8d050a0db7531484385104ec99444aa",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/auth.go": {
+    "mtime": 1792762733.9317565,
+    "seen": 1792766580.6781254,
+    "ast_hash": "11256603438634aa687fbe7e737c87d9",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/config.go": {
+    "mtime": 1792762733.9318936,
+    "seen": 1792766580.6781275,
+    "ast_hash": "58942e9021551fc779397e61a1cd7294",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/handlers-auth.go": {
+    "mtime": 1792762762.2401633,
+    "seen": 1792766580.6781297,
+    "ast_hash": "11256603438634aa687fbe7e737c87d9",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/handlers.go": {
+    "mtime": 1792762733.9316475,
+    "seen": 1792766580.6781313,
+    "ast_hash": "e294594e65bb9003e8dfb456584f8441",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/redes.go": {
+    "mtime": 1792762733.9316869,
+    "seen": 1792766580.6781325,
+    "ast_hash": "a3d5a9fc9fa362599af2f4f9ee8d0675",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/service.go": {
+    "mtime": 1792762733.9315858,
+    "seen": 1792766580.6781337,
+    "ast_hash": "bd1ef875d9ea6e2a09efddce7ff2dc91",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/backups-pre-fix/backend/terminal.go": {
+    "mtime": 1792762733.9317248,
+    "seen": 1792766580.6781347,
+    "ast_hash": "8cd1d5d3bdcb66d8c9716678cbd6e3a3",
+    "semantic_hash": ""
+  },
+  "scripts/clock-http.sh": {
+    "mtime": 1792766738.5042682,
+    "seen": 1792766855.9858432,
+    "ast_hash": "5e56c44242c11ebfa6cb8e080d104396",
+    "semantic_hash": ""
+  },
+  "scripts/netwatch.sh": {
+    "mtime": 1796342391.149089,
+    "seen": 1796342890.1270392,
+    "ast_hash": "14d8bf5f88e12266ac2c63da01727f81",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/auth/auth_test.go": {
+    "mtime": 1792763719.2142954,
+    "seen": 1792766580.6781635,
+    "ast_hash": "0a09b79ebd83fbd8bcbf7d8ee988791e",
+    "semantic_hash": ""
+  },
+  "web/backend/internal/handlers/handlers_test.go": {
+    "mtime": 1792765153.5956533,
+    "seen": 1792766580.678171,
+    "ast_hash": "4fe5c98a15b17ba4f933dc380385b395",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/00-mandato.md": {
+    "mtime": 1792759369.82308,
+    "seen": 1792766580.6782165,
+    "ast_hash": "747686b035625d62fff70df2c0ad1459",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/evidencias.md": {
+    "mtime": 1792761604.9373794,
+    "seen": 1792766580.678218,
+    "ast_hash": "f80015580b711bf636405f00fa49623f",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/hallazgos-ia-b.md": {
+    "mtime": 1792760807.461859,
+    "seen": 1792766580.6782193,
+    "ast_hash": "77b1d492ad7e205ea8af4f48d32fcaa0",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/informe-final.md": {
+    "mtime": 1792761683.0915065,
+    "seen": 1792766580.6782205,
+    "ast_hash": "42eb2fe78e72a344b585df026d4fca8c",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md": {
+    "mtime": 1792766643.6632648,
+    "seen": 1792766855.9859202,
+    "ast_hash": "ca6df455e2639f01eac412605fd9602c",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/tareas.md": {
+    "mtime": 1792761704.1595078,
+    "seen": 1792766580.6782227,
+    "ast_hash": "eaee5ce7229eec6b8e526d53d7de4a51",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-bugs-2026-10/estado-reparaciones.md": {
+    "mtime": 1792771847.7653363,
+    "seen": 1792771851.0420241,
+    "ast_hash": "b841ad9524e4d1a3d4bc8f3195d3281b",
+    "semantic_hash": ""
+  },
+  "backups/autonomia-20261129-215355/conectar-wifi.sh": {
+    "mtime": 1795480465.8001003,
+    "seen": 1796342890.1269696,
+    "ast_hash": "0ebda04848171e4585ae101c72d84bc0",
+    "semantic_hash": ""
+  },
+  "backups/autonomia-20261129-215355/netwatch.sh": {
+    "mtime": 1795480457.3508084,
+    "seen": 1796342890.126976,
+    "ast_hash": "aa2f968c6a4600bb00e5f034fb46fdd4",
+    "semantic_hash": ""
+  },
+  "backups/cooldown-20261202-202426/salud-uplink.sh": {
+    "mtime": 1796261143.1971006,
+    "seen": 1796342890.1269789,
+    "ast_hash": "9e2faf6e7abba6ad533867a13b5a63c8",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/auth-auth.go": {
+    "mtime": 1792762762.2391646,
+    "seen": 1796342890.1269803,
+    "ast_hash": "f8d050a0db7531484385104ec99444aa",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/auth.go": {
+    "mtime": 1792762733.9317565,
+    "seen": 1796342890.126982,
+    "ast_hash": "11256603438634aa687fbe7e737c87d9",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/config.go": {
+    "mtime": 1792762733.9318936,
+    "seen": 1796342890.1269832,
+    "ast_hash": "58942e9021551fc779397e61a1cd7294",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/handlers-auth.go": {
+    "mtime": 1792762762.2401633,
+    "seen": 1796342890.1269841,
+    "ast_hash": "11256603438634aa687fbe7e737c87d9",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/handlers.go": {
+    "mtime": 1792762733.9316475,
+    "seen": 1796342890.1269853,
+    "ast_hash": "e294594e65bb9003e8dfb456584f8441",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/redes.go": {
+    "mtime": 1792762733.9316869,
+    "seen": 1796342890.1269865,
+    "ast_hash": "a3d5a9fc9fa362599af2f4f9ee8d0675",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/service.go": {
+    "mtime": 1792762733.9315858,
+    "seen": 1796342890.1269875,
+    "ast_hash": "bd1ef875d9ea6e2a09efddce7ff2dc91",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/backups-pre-fix/backend/terminal.go": {
+    "mtime": 1792762733.9317248,
+    "seen": 1796342890.1269886,
+    "ast_hash": "8cd1d5d3bdcb66d8c9716678cbd6e3a3",
+    "semantic_hash": ""
+  },
+  "backups/fix-critical-20261203-173225/netwatch.sh": {
+    "mtime": 1796257132.1802185,
+    "seen": 1796342890.1269896,
+    "ast_hash": "e331baf01bf378cad43435f6d3900faa",
+    "semantic_hash": ""
+  },
+  "backups/fix-critical-20261203-173225/salud-uplink.sh": {
+    "mtime": 1796264688.1117218,
+    "seen": 1796342890.1269908,
+    "ast_hash": "1aab1a3b39d557641e72dfe21cf67c9f",
+    "semantic_hash": ""
+  },
+  "backups/nav-movil-20261126-205717/app.js": {
+    "mtime": 1792764374.8810792,
+    "seen": 1796342890.1269946,
+    "ast_hash": "5e94ea267a3009c10f41e1778952567a",
+    "semantic_hash": ""
+  },
+  "backups/nav-movil-20261126-205717/redes.js": {
+    "mtime": 1790997992.6713617,
+    "seen": 1796342890.126996,
+    "ast_hash": "5676fbfb626d9e8bdda31de2cc064acb",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/conectar-wifi.sh": {
+    "mtime": 1796010872.5334306,
+    "seen": 1796342890.1269972,
+    "ast_hash": "0c40ef15ef590aa14e85dd6e4c1211b7",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/netwatch.sh": {
+    "mtime": 1796010962.6066015,
+    "seen": 1796342890.1269982,
+    "ast_hash": "bc77bbd0d8de0adc77ef39f4423a6823",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/network.js": {
+    "mtime": 1792770908.1016316,
+    "seen": 1796342890.1269996,
+    "ast_hash": "803fd2ef7262b00368fb31e413c42424",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/salud-uplink.sh": {
+    "mtime": 1796011177.6842475,
+    "seen": 1796342890.1270006,
+    "ast_hash": "945fef273e4d1d50954b15b607d2243c",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/service.go": {
+    "mtime": 1792765146.849603,
+    "seen": 1796342890.1270015,
+    "ast_hash": "f5b6263d8d7c17a8baef2086137403c3",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/service_test.go": {
+    "mtime": 1792765153.5836918,
+    "seen": 1796342890.1270027,
+    "ast_hash": "b0931ebf2999864f164c126b9d77297e",
+    "semantic_hash": ""
+  },
+  "opi-consola": {
+    "mtime": 1796339035.5702178,
+    "seen": 1796342890.1270227,
+    "ast_hash": "4ebc55f78281294bdb036c75fdd16a09",
+    "semantic_hash": ""
+  },
+  "opi-consola.sh": {
+    "mtime": 1796339035.5702178,
+    "seen": 1796342890.1270244,
+    "ast_hash": "4ebc55f78281294bdb036c75fdd16a09",
+    "semantic_hash": ""
+  },
+  "scripts/salud-uplink.sh": {
+    "mtime": 1796340839.363925,
+    "seen": 1796342890.1270406,
+    "ast_hash": "f968e3707e26d7129d555ae124029d70",
+    "semantic_hash": ""
+  },
+  "backups/atajo-docs-20261202/00-mapa-de-navegacion.md": {
+    "mtime": 1792771849.297074,
+    "seen": 1796342890.12708,
+    "ast_hash": "7216f327b63c767b51aa37bc54b20789",
+    "semantic_hash": ""
+  },
+  "backups/atajo-docs-20261202/README.md": {
+    "mtime": 1792757712.6580603,
+    "seen": 1796342890.127081,
+    "ast_hash": "8b218246bbb9bd63972341891286ae66",
+    "semantic_hash": ""
+  },
+  "backups/atajo-serie-20261202/01-placa-y-consola.md": {
+    "mtime": 1792723096.3816895,
+    "seen": 1796342890.1270823,
+    "ast_hash": "da6def47ec7511ea0b8d383732c39345",
+    "semantic_hash": ""
+  },
+  "backups/atajo-serie-20261202/02-herramientas.md": {
+    "mtime": 1790543904.699724,
+    "seen": 1796342890.1270835,
+    "ast_hash": "43afd2d40148bbd1723dfb0cb09d95c8",
+    "semantic_hash": ""
+  },
+  "backups/autonomia-20261129-215355/04-repetidor.md": {
+    "mtime": 1795480586.4852707,
+    "seen": 1796342890.1270847,
+    "ast_hash": "86530686f872bf9f59e8e655b77959bf",
+    "semantic_hash": ""
+  },
+  "backups/autonomia-20261129-215355/05-hallazgos-y-problemas.md": {
+    "mtime": 1795836357.0771422,
+    "seen": 1796342890.127086,
+    "ast_hash": "9f5a135379b75c9f8e54b1c1126cd58b",
+    "semantic_hash": ""
+  },
+  "backups/cooldown-20261202-202426/05-hallazgos-y-problemas.md": {
+    "mtime": 1796259602.334364,
+    "seen": 1796342890.127087,
+    "ast_hash": "9091c5bd9f8f563c83196fcb3741c5e5",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/00-mapa-de-navegacion.md": {
+    "mtime": 1796265726.699739,
+    "seen": 1796342890.127088,
+    "ast_hash": "351a56dfb3e46a7e743c0882ffc22af7",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/01-placa-y-consola.md": {
+    "mtime": 1792723096.3816895,
+    "seen": 1796342890.1270895,
+    "ast_hash": "da6def47ec7511ea0b8d383732c39345",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/02-herramientas.md": {
+    "mtime": 1796265637.5379884,
+    "seen": 1796342890.1270907,
+    "ast_hash": "52d7a45270508d89526e22b83496e8cb",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/03-diagnostico.md": {
+    "mtime": 1792723133.3537185,
+    "seen": 1796342890.1270916,
+    "ast_hash": "2f6f9ebc3c8eab223ee54f33b469e98d",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/04-repetidor.md": {
+    "mtime": 1796259602.334619,
+    "seen": 1796342890.127093,
+    "ast_hash": "b1edaee549ca6dbe84d5ed855fd66b56",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/05-hallazgos-y-problemas.md": {
+    "mtime": 1796264913.8080122,
+    "seen": 1796342890.1270943,
+    "ast_hash": "3e404fbecc2e2e050db4919c132035f4",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/06-mantenimiento-del-sistema.md": {
+    "mtime": 1792721404.402002,
+    "seen": 1796342890.1270952,
+    "ast_hash": "be5edecdcab32eb90b2e70df66f58461",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/README-DEPLOY.md": {
+    "mtime": 1792757780.9500592,
+    "seen": 1796342890.127097,
+    "ast_hash": "d8d4c2bc11379b5dee016aaddf1c3be4",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/README-ESTABLE.md": {
+    "mtime": 1792723050.3934164,
+    "seen": 1796342890.127098,
+    "ast_hash": "d5c1bb7218b8e791c5206e960b7af230",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/README.md": {
+    "mtime": 1796265726.699354,
+    "seen": 1796342890.127099,
+    "ast_hash": "25dd549f15d692c9168a77d1c940619f",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/00-mapa-de-navegacion.md": {
+    "mtime": 1796265726.699739,
+    "seen": 1796342890.1271005,
+    "ast_hash": "351a56dfb3e46a7e743c0882ffc22af7",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/01-placa-y-consola.md": {
+    "mtime": 1792723096.3816895,
+    "seen": 1796342890.1271014,
+    "ast_hash": "da6def47ec7511ea0b8d383732c39345",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/02-herramientas.md": {
+    "mtime": 1796265637.5379884,
+    "seen": 1796342890.1271026,
+    "ast_hash": "52d7a45270508d89526e22b83496e8cb",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/03-diagnostico.md": {
+    "mtime": 1792723133.3537185,
+    "seen": 1796342890.1271038,
+    "ast_hash": "2f6f9ebc3c8eab223ee54f33b469e98d",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/04-repetidor.md": {
+    "mtime": 1796259602.334619,
+    "seen": 1796342890.1271048,
+    "ast_hash": "b1edaee549ca6dbe84d5ed855fd66b56",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/05-hallazgos-y-problemas.md": {
+    "mtime": 1796264913.8080122,
+    "seen": 1796342890.1271057,
+    "ast_hash": "3e404fbecc2e2e050db4919c132035f4",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/06-mantenimiento-del-sistema.md": {
+    "mtime": 1792721404.402002,
+    "seen": 1796342890.1271071,
+    "ast_hash": "be5edecdcab32eb90b2e70df66f58461",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/00-mandato.md": {
+    "mtime": 1792718064.2269285,
+    "seen": 1796342890.127108,
+    "ast_hash": "b17809192d6b7b69704a256ff665888b",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/discrepancias.md": {
+    "mtime": 1792758534.9736853,
+    "seen": 1796342890.1271093,
+    "ast_hash": "ec44c49f9ad5077d26c07d5d3ee5b111",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/evidencias.md": {
+    "mtime": 1792757840.1936936,
+    "seen": 1796342890.1271105,
+    "ast_hash": "5113f38b805b4d6cf8f0a2a0f81c4568",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/informe-final.md": {
+    "mtime": 1792758599.883843,
+    "seen": 1796342890.1271117,
+    "ast_hash": "2c7140c2c3d9571941e94de08956b732",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/inventario.md": {
+    "mtime": 1792718204.9832761,
+    "seen": 1796342890.1271126,
+    "ast_hash": "cc09f5eb3db06d79b4c8721ae5dc5c61",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/revision-b03.md": {
+    "mtime": 1792757562.4760287,
+    "seen": 1796342890.127114,
+    "ast_hash": "bb02050f7648683af985299a377412d7",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/revision-b04.md": {
+    "mtime": 1792758265.6881948,
+    "seen": 1796342890.127115,
+    "ast_hash": "8c77940d698bb98535a3652ce8b09a62",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-2026-10/tareas.md": {
+    "mtime": 1792758632.5985332,
+    "seen": 1796342890.127116,
+    "ast_hash": "075bc7688b11905d75a17dcacb022118",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/00-mandato.md": {
+    "mtime": 1792759369.82308,
+    "seen": 1796342890.1271174,
+    "ast_hash": "747686b035625d62fff70df2c0ad1459",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/estado-reparaciones.md": {
+    "mtime": 1792771847.7653363,
+    "seen": 1796342890.1271183,
+    "ast_hash": "b841ad9524e4d1a3d4bc8f3195d3281b",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/evidencias.md": {
+    "mtime": 1792761604.9373794,
+    "seen": 1796342890.1271193,
+    "ast_hash": "f80015580b711bf636405f00fa49623f",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/hallazgos-ia-b.md": {
+    "mtime": 1792760807.461859,
+    "seen": 1796342890.1271207,
+    "ast_hash": "77b1d492ad7e205ea8af4f48d32fcaa0",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/informe-final.md": {
+    "mtime": 1792761683.0915065,
+    "seen": 1796342890.1271217,
+    "ast_hash": "42eb2fe78e72a344b585df026d4fca8c",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md": {
+    "mtime": 1792766643.6632648,
+    "seen": 1796342890.1271226,
+    "ast_hash": "ca6df455e2639f01eac412605fd9602c",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/docs/auditoria-bugs-2026-10/tareas.md": {
+    "mtime": 1792761704.1595078,
+    "seen": 1796342890.127124,
+    "ast_hash": "eaee5ce7229eec6b8e526d53d7de4a51",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/taller-web/README.md": {
+    "mtime": 1791000465.1824448,
+    "seen": 1796342890.127125,
+    "ast_hash": "f6da4c05c76b39f9997b844a0199ae53",
+    "semantic_hash": ""
+  },
+  "backups/evidencias-20261203-170144/web/README.md": {
+    "mtime": 1791000450.757083,
+    "seen": 1796342890.127126,
+    "ast_hash": "7c8c4a30fde074f1a78b0a113563bd50",
+    "semantic_hash": ""
+  },
+  "backups/fix-critical-20261203-173225/05-hallazgos-y-problemas.md": {
+    "mtime": 1796339932.7446084,
+    "seen": 1796342890.1271274,
+    "ast_hash": "674ce52c793d8a8e8db044dfb337d65f",
+    "semantic_hash": ""
+  },
+  "backups/nav-movil-20261126-205717/index.html": {
+    "mtime": 1791000149.2055206,
+    "seen": 1796342890.1271284,
+    "ast_hash": "1585d42f25c14ba7b8a1f2ec1fdf2618",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-20261202-181642/05-hallazgos-y-problemas.md": {
+    "mtime": 1796011283.7809334,
+    "seen": 1796342890.1271296,
+    "ast_hash": "afd20fbd73632dded02b680be01a138e",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-final-20261202/04-repetidor.md": {
+    "mtime": 1796011283.765749,
+    "seen": 1796342890.1271305,
+    "ast_hash": "139f87f96a4ac1965abb8edfc46ab215",
+    "semantic_hash": ""
+  },
+  "backups/rendimiento-final-20261202/05-hallazgos-y-problemas.md": {
+    "mtime": 1796011283.7809334,
+    "seen": 1796342890.1271317,
+    "ast_hash": "afd20fbd73632dded02b680be01a138e",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/04-repetidor.md": {
+    "mtime": 1796339932.7440298,
+    "seen": 1796342890.127133,
+    "ast_hash": "edf89e554fa7d2172780f7a5bc82d05e",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/05-hallazgos-y-problemas.md": {
+    "mtime": 1796339932.7446084,
+    "seen": 1796342890.1271338,
+    "ast_hash": "674ce52c793d8a8e8db044dfb337d65f",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/07-protocolo-serial-y-evidencias.md": {
+    "mtime": 1796339673.0465915,
+    "seen": 1796342890.1271353,
+    "ast_hash": "7f61c33b25dc8b7b778cb9ebd1fa66f4",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/README-DEPLOY.md": {
+    "mtime": 1796339932.7442038,
+    "seen": 1796342890.1271362,
+    "ast_hash": "f5e10699878782b90f0652372054c1a9",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/README-ESTABLE.md": {
+    "mtime": 1796339932.7356417,
+    "seen": 1796342890.1271372,
+    "ast_hash": "920eb11a58e2c5faf284aab3602170de",
+    "semantic_hash": ""
+  },
+  "backups/solucion-20261203-180717/README.md": {
+    "mtime": 1796339932.7358415,
+    "seen": 1796342890.1271386,
+    "ast_hash": "47a0000cfc0ad6b548ecabe080629084",
+    "semantic_hash": ""
+  },
+  "backups/web-attack-20261127/05-hallazgos-y-problemas.md": {
+    "mtime": 1795833533.4612598,
+    "seen": 1796342890.1271398,
+    "ast_hash": "fa703cc5031b65945d2c656771decfa1",
+    "semantic_hash": ""
+  },
+  "backups/wps-pin-20261127/05-hallazgos-y-problemas.md": {
+    "mtime": 1795832300.6463704,
+    "seen": 1796342890.1271498,
+    "ast_hash": "365bc06cc3d6babd6b149093b83c2d2c",
+    "semantic_hash": ""
+  },
+  "backups/wps-test-20261126/05-hallazgos-y-problemas.md": {
+    "mtime": 1795748677.3746667,
+    "seen": 1796342890.127152,
+    "ast_hash": "55567df0bd923eadd933fda53556d891",
+    "semantic_hash": ""
+  },
+  "backups/wps-test-20261126/scan5-router.txt": {
+    "mtime": 1795832231.2919335,
+    "seen": 1796342890.1271534,
+    "ast_hash": "77dd3c702e0b5336813d6da9fde3cb9c",
+    "semantic_hash": ""
+  },
+  "backups/wps-test-20261126/wps-test.txt": {
+    "mtime": 1795832231.2918286,
+    "seen": 1796342890.1271544,
+    "ast_hash": "17341ee98bc0a310d293a5da8ce8e01d",
+    "semantic_hash": ""
+  },
+  "docs/07-protocolo-serial-y-evidencias.md": {
+    "mtime": 1796342837.2733703,
+    "seen": 1796342890.1271667,
+    "ast_hash": "b40aaf940a7a207caa9815e585eb2ebc",
+    "semantic_hash": ""
+  },
+  "manual-orange-pi/README.md": {
+    "mtime": 1794100782.4398255,
+    "seen": 1796342890.1271906,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  }
+}

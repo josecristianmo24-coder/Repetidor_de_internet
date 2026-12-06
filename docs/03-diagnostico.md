@@ -1,6 +1,13 @@
 # 03 — Diagnóstico
 
-Qué se encontró en la placa. Todo verificado con comandos, salvo lo marcado.
+> **Relevamiento histórico.** Sesión de diagnóstico previa al upgrade del
+> 2026-10-02 (registrado en git desde ese día). En esa sesión la placa corría
+> Armbian 26.5.1 / kernel 6.18.33 y la red estaba sin configurar. El estado
+> actual (26.8.3 / 6.18.44, uplink y AP activos) está en `README.md` y
+> `docs/04-repetidor.md`; los hallazgos abiertos, en `docs/05-hallazgos-y-problemas.md`.
+
+Qué se encontró en la placa. Todo verificado con comandos en esa sesión, salvo
+lo marcado.
 
 ---
 
@@ -25,7 +32,10 @@ distinto marcado de revisión.
 
 ---
 
-## Estado de red: nada configurado
+## Estado de red en esa sesión: nada configurado
+
+> Histórico (22-oct-2026; vigencia: solo contexto de esa sesión) la placa tenía uplink (`wlxc83a35ae2b24`) y AP
+> (`wlan0`) activos — ver `docs/04-repetidor.md`.
 
 ```
 $ ip -br a
@@ -42,6 +52,9 @@ no tiene red en este momento.
 
 ## Radios WiFi
 
+> Histórico: la lista es de esa sesión (22-oct-2026), sin el AIC8800D80 (que en esa medición estaba en el
+> uplink). El estado actual de adaptadores está en `docs/01-placa-y-consola.md`.
+
 | phy | Interfaz | Chip | Driver | Bandas | Modo AP |
 | --- | --- | --- | --- | --- | --- |
 | `phy#0` | `wlx000c43af05e7` | Ralink RT3070 | `rt2800usb` | 2.4 GHz | sí |
@@ -53,7 +66,8 @@ Los tres soportan modo AP, verificado con `iw phy <n> info`.
 Módulos de firmware instalados: `uwe5621ds`, `uwe5622` (para el WiFi interno).
 Los dongles USB no necesitan firmware aparte.
 
-**Los dos dongles USB son solo 2.4 GHz.** Solo el WiFi interno tiene 5 GHz.
+**Los dos dongles USB de esa sesión son solo 2.4 GHz.** Solo el WiFi interno
+tenía 5 GHz. (Hoy se le agrega el AIC8800D80, con 2.4 y 5 GHz.)
 
 ## Herramientas
 

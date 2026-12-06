@@ -1,0 +1,6 @@
+[Unit]
+Description=Red de seguridad de procesos de red (hostapd/dnsmasq/wpa)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/orangepi-repeter/scripts/netwatch.sh

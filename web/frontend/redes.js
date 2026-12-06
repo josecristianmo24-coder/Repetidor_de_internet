@@ -1,4 +1,15 @@
 /* ---------- redes.js: CRUD de redes del router ---------- */
+/* Agregar y quitar redes vive aqui y no en la seccion del punto de acceso
+   porque son dos cosas distintas: ahi se configura la red que EMITE la placa,
+   aqui las redes a las que la placa se CONECTA.
+
+   Las claves no se leen nunca: el backend devuelve "oculta" y al guardar se
+   manda solo la de la red que se esta editando. Asi nadie que abra la pagina
+   puede sacarle las contrasenas del router a la placa. */
+
+import { $, esc, av } from './ui.js';
+import { api } from './api.js';
+import { esperar } from './network.js';
 
 async function redes() {
   try {
@@ -7,7 +18,8 @@ async function redes() {
       <td>${esc(x.ssid)}${x.activa ? ' <span class="chip ok">en uso</span>' : ''}</td>
       <td class="mono">${esc(x.bssid || 'no')}</td>
       <td style="text-align:right"><button class="p" data-borrar="${x.indice}">Quitar</button></td>
-    </tr>`).join('') : '<tr><td colspan="3" style="color:var(--dim)">No hay ninguna red guardada. La placa no podrá conectarse a ningún router.</td></tr>';
+    </tr>`).join('')
+      : '<tr><td colspan="3" style="color:var(--dim)">No hay ninguna red guardada. La placa no podrá conectarse a ningún router.</td></tr>';
     $('redBody').querySelectorAll('[data-borrar]').forEach(b => b.onclick = () => borrarRed(+b.dataset.borrar));
   } catch (e) {}
 }
@@ -23,7 +35,7 @@ async function guardarRed() {
     $('rSsid').value = ''; $('rClave').value = ''; $('rBssid').value = '';
     await redes();
     av('redAviso', (r.accion === 'actualizada' ? 'Red actualizada: ' : 'Red guardada: ') + ssid + '. Buscando el router…', 'ok');
-    setTimeout(esperar, 3000);
+    setTimeout(() => esperar('redAviso'), 3000);
   } catch (e) { av('redAviso', e.message, 'mal') }
   finally { $('rAdd').disabled = false }
 }
@@ -36,7 +48,7 @@ async function borrarRed(i) {
     const r = await api('/api/redes/borrar?indice=' + i, { method: 'POST' });
     await redes();
     av('redAviso', 'Red quitada: ' + r.ssid + '. Buscando otro router…', 'ok');
-    setTimeout(esperar, 3000);
+    setTimeout(() => esperar('redAviso'), 3000);
   } catch (e) { av('redAviso', e.message, 'mal') }
 }
 
@@ -46,3 +58,5 @@ async function bssidEnUso() {
     return (s.uplink && s.uplink.bssid || '').toLowerCase();
   } catch (e) { return '' }
 }
+
+export { redes, guardarRed, borrarRed, bssidEnUso };

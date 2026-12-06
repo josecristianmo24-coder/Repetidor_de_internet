@@ -72,6 +72,44 @@ tiene abiertos y borrarlos lo dejaría escribiendo a un inode muerto.
 
 ---
 
+## `opi-consola.sh` — atajo para la consola serie (recomendado)
+
+Envuelve `sudo screen /dev/ttyUSB0 115200` en una **sesión nombrada** (`opi`
+por defecto) y permite mandar comandos y capturar la salida sin buscar PIDs:
+
+```bash
+OPI_SUDO_PASS='...' ./opi-consola start              # crea la sesion 'opi' y da Enter
+OPI_SUDO_PASS='...' ./opi-consola login              # usuario jose + clave de la placa
+OPI_SUDO_PASS='...' ./opi-consola send "uptime"      # ejecuta y muestra la salida
+OPI_SUDO_PASS='...' ./opi-consola diag               # bloque de diagnostico
+OPI_SUDO_PASS='...' ./opi-consola shot 40            # captura las ultimas 40 lineas
+OPI_SUDO_PASS='...' ./opi-consola status             # sesion, puerto, daemon
+OPI_SUDO_PASS='...' ./opi-consola stop               # cierra sesion y daemon
+```
+
+También existe el symlink `./opi-consola` (idéntico a `./opi-consola.sh`).
+
+**Variables de entorno:**
+
+| Variable | Default | Qué es |
+| --- | --- | --- |
+| `OPI_SUDO_PASS` | (ninguna) | clave sudo de la notebook; si ya corriste `sudo -v` no hace falta |
+| `OPI_BOARD_PASS` | `josecri.24` | clave de login de la placa |
+| `OPI_SESSION` | `opi` | nombre de la sesión screen; si ya hay una con otro nombre, poner ese número |
+| `OPI_PORT` | `/dev/ttyUSB0` | puerto del adaptador CP210x |
+| `OPI_WAIT` | `2` | segundos a esperar tras un `send` |
+
+`diag` no tiene IPs fijas: muestra `ip -br addr`, `ip route` y hace ping a
+`8.8.8.8` (genérico). Si te mudás, no hay que editar nada.
+
+> [E: MAC `94:23:72:0f:22:62` e IP uplink `192.168.0.4/24` medidos por serie el 2026-12-03 17:06 | vigencia: IP hasta próximo DHCP]. Regla de gestión: solo serie, no WiFi del AP (`docs/07-protocolo-serial-y-evidencias.md`).
+
+> Este atajo usa `screen`, **no** el daemon `opi-serial.py`: no pueden estar
+> abiertos a la vez sobre el mismo puerto. Si el daemon está corriendo, `stop`
+> lo mata antes de crear la sesión.
+
+---
+
 ## `opi-expect.py` — mandar comandos y esperar el resultado
 
 Acá está la lógica que hace que esto sea usable en scripts.

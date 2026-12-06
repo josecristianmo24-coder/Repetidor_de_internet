@@ -1,0 +1,22 @@
+[Unit]
+Description=OrangePi Repeter
+After=network.target
+Wants=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/sleep 15
+ExecStart=/opt/orangepi-repeter/scripts/conectar-wifi.sh
+ExecStart=/opt/orangepi-repeter/scripts/iniciar-hotspot.sh
+# A6: solo se mata la instancia de subida (la que arranca conectar-wifi.sh
+# con -B -i); el pkill global viejo mataba tambien cualquier otro
+# wpa_supplicant del sistema. -x acota al nombre exacto del proceso y el
+# prefijo - ignora el codigo 1 de pkill cuando el proceso ya no existe
+# (evita que parar la unit lo deje en failed por un stop "fallido").
+ExecStop=-/usr/bin/pkill -f "wpa_supplicant -B -i"
+ExecStop=-/usr/bin/pkill -x hostapd
+ExecStop=-/usr/bin/pkill -x dnsmasq
+
+[Install]
+WantedBy=multi-user.target

@@ -1,11 +1,15 @@
 package service
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"repetidor/internal/config"
@@ -13,12 +17,62 @@ import (
 
 const (
 	Servicio   = "orangepi-repeter"
-	IfSubida   = "wlx000c43af05e7"
-	IfAP       = "wlan0"
-	IfRespaldo = "wlxccbabd6ea9e9"
 	LogRepetor = "/var/log/repetidor.log"
 	MaxSalida  = 24000
 )
+
+// coalescer funde reinicios concurrentes del servicio oneshot: si llega otro
+// pedido en pleno reinicio, se recoge como pendiente y se corre uno extra al
+// terminar, sin pisarse (M2). Logica separada para poder testearla (R-03).
+type coalescer struct {
+	mu      sync.Mutex
+	activo  bool
+	pendien bool
+}
+
+// pide registra un reinicio: true = a este llamador le toca correr el
+// systemctl restart; false = ya hay uno en curso y el pedido queda anotado.
+func (c *coalescer) pide() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.activo {
+		c.pendien = true
+		return false
+	}
+	c.activo = true
+	return true
+}
+
+// fin marca el fin del trabajo en curso: true = habia un pedido anotado y
+// hay que correr otro reinicio mas.
+func (c *coalescer) fin() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.pendien {
+		c.activo = false
+		return false
+	}
+	c.pendien = false
+	return true
+}
+
+var reinicio coalescer
+
+// ReiniciarRepeter reinicia orangepi-repeter de forma asincrona y coalescida.
+func ReiniciarRepeter() {
+	if !reinicio.pide() {
+		return
+	}
+	go func() {
+		for {
+			Run("systemctl restart "+Servicio, 180)
+			if !reinicio.fin() {
+				return
+			}
+			fmt.Printf("[%s] reinicio coalescido: otro guardado llego en pleno reinicio\n", time.Now().Format("2006-01-02 15:04:05"))
+		}
+	}()
+}
 
 // run ejecuta un comando con timeout y devuelve la salida
 func Run(cmd string, secs int) string {
@@ -126,16 +180,38 @@ func InfoIf(iface string) map[string]any {
 	return m
 }
 
-// Estaciones obtiene las estaciones conectadas al AP
-func Estaciones() []map[string]string {
-	out := Run("iw dev "+config.IfAP+" station dump 2>/dev/null", 10)
+// ParseEstaciones extrae las estaciones de la salida de iw station dump.
+// La linea "Station aa:..:ff (on wlan0)" solo aporta la MAC; lo demas se
+// ignora y las MAC invalidas no entran (M3).
+func ParseEstaciones(out string) []map[string]string {
 	var l []map[string]string
 	var cur map[string]string
+	rxMac := func(s string) bool {
+		f := strings.Split(s, ":")
+		if len(f) != 6 {
+			return false
+		}
+		for _, p := range f {
+			if len(p) != 2 {
+				return false
+			}
+			for _, c := range p {
+				if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+					return false
+				}
+			}
+		}
+		return true
+	}
 	for _, ln := range strings.Split(out, "\n") {
 		t := strings.TrimSpace(ln)
 		if strings.HasPrefix(t, "Station ") {
-			mac := strings.TrimSuffix(strings.TrimPrefix(t, "Station "), " ")
-			l = append(l, map[string]string{"mac": mac})
+			f := strings.Fields(t)
+			if len(f) < 2 || !rxMac(f[1]) {
+				cur = nil
+				continue
+			}
+			l = append(l, map[string]string{"mac": strings.ToLower(f[1])})
 			cur = l[len(l)-1]
 			continue
 		}
@@ -144,16 +220,41 @@ func Estaciones() []map[string]string {
 		}
 		switch {
 		case strings.HasPrefix(t, "signal:"):
-			cur["signal"] = strings.TrimSpace(strings.TrimPrefix(t, "signal:"))
+			cur["senal"] = strings.TrimSpace(strings.TrimPrefix(t, "signal:"))
 		case strings.HasPrefix(t, "rx bytes:"):
 			cur["rx"] = strings.TrimSpace(strings.TrimPrefix(t, "rx bytes:"))
 		case strings.HasPrefix(t, "tx bytes:"):
 			cur["tx"] = strings.TrimSpace(strings.TrimPrefix(t, "tx bytes:"))
 		case strings.HasPrefix(t, "connected time:"):
-			cur["connected"] = strings.TrimSpace(strings.TrimPrefix(t, "connected time:"))
+			cur["conectado"] = strings.TrimSpace(strings.TrimPrefix(t, "connected time:"))
 		}
 	}
 	return l
+}
+
+var rxMacCompleta = regexp.MustCompile(`^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$`)
+
+// ParseHostapdSta lee el all_sta de hostapd_cli: solo las lineas que son
+// una MAC completa cuentan; las lineas clave=valor llevan MACs en el valor.
+func ParseHostapdSta(out string) []map[string]string {
+	var l []map[string]string
+	for _, ln := range strings.Split(out, "\n") {
+		mac := strings.ToLower(strings.TrimSpace(ln))
+		if rxMacCompleta.MatchString(mac) {
+			l = append(l, map[string]string{"mac": mac})
+		}
+	}
+	return l
+}
+
+// Estaciones obtiene las estaciones conectadas al AP. El driver Unisoc no
+// expone station dump por iw, asi que hostapd_cli es la fuente principal.
+func Estaciones() []map[string]string {
+	ests := ParseHostapdSta(Run("hostapd_cli -i "+config.IfAP+" all_sta 2>/dev/null", 10))
+	if len(ests) == 0 {
+		ests = ParseEstaciones(Run("iw dev "+config.IfAP+" station dump 2>/dev/null", 10))
+	}
+	return ests
 }
 
 // Leases obtiene las concesiones DHCP
@@ -172,55 +273,72 @@ func Leases() []map[string]string {
 	return l
 }
 
-// Clientes obtiene los clientes conectados combinando fuentes
+// ArmarClientes combina estaciones asociadas con leases y vecinos: solo las
+// estaciones cuentan como clientes conectados (M3); los leases y la tabla de
+// vecinos aportan ip/host si la MAC coincide, pero un lease vencido no es un
+// equipo conectado.
+func ArmarClientes(ests, ls, vecinos []map[string]string) []map[string]string {
+	todos := map[string]map[string]string{}
+	for _, e := range ests {
+		mac := strings.ToLower(strings.TrimSpace(e["mac"]))
+		if mac == "" {
+			continue
+		}
+		todos[mac] = map[string]string{
+			"mac": mac, "ip": "", "host": "", "senal": e["senal"],
+			"rx": e["rx"], "tx": e["tx"], "conectado": e["conectado"],
+		}
+	}
+	enriquecer := func(m, ip, host string) {
+		c, ok := todos[strings.ToLower(strings.TrimSpace(m))]
+		if !ok {
+			return
+		}
+		if ip != "" && c["ip"] == "" {
+			c["ip"] = ip
+		}
+		if host != "" && c["host"] == "" {
+			c["host"] = host
+		}
+	}
+	for _, d := range ls {
+		enriquecer(d["mac"], d["ip"], d["host"])
+	}
+	for _, v := range vecinos {
+		enriquecer(v["mac"], v["ip"], "")
+	}
+	out := make([]map[string]string, 0, len(todos))
+	for _, v := range todos {
+		out = append(out, v)
+	}
+	return out
+}
+
+// Clientes obtiene los clientes conectados (estaciones asociadas al AP)
 func Clientes() []map[string]string {
 	ests := Estaciones()
 	ls := Leases()
-	todos := map[string]map[string]string{}
-	add := func(m, ip, host string) {
-		m = strings.ToLower(m)
-		if todos[m] == nil {
-			todos[m] = map[string]string{"mac": m, "ip": ip, "host": host, "senal": "", "rx": "", "tx": "", "conectado": ""}
-			return
-		}
-		if ip != "" {
-			todos[m]["ip"] = ip
-		}
-		if host != "" {
-			todos[m]["host"] = host
-		}
-	}
-	for _, e := range ests {
-		for _, d := range ls {
-			if strings.EqualFold(d["mac"], e["mac"]) {
-				break
-			}
-		}
-		mac := strings.ToLower(e["mac"])
-		add(mac, "", "")
-		todos[mac]["senal"] = e["signal"]
-		todos[mac]["rx"] = e["rx"]
-		todos[mac]["tx"] = e["tx"]
-		todos[mac]["conectado"] = e["connected"]
-	}
+	var vecinos []map[string]string
 	for _, ln := range strings.Split(Run("ip neigh show dev "+config.IfAP+" 2>/dev/null", 8), "\n") {
 		f := strings.Fields(ln)
 		if len(f) < 4 || !strings.Contains(ln, " lladdr ") {
 			continue
 		}
-		add(f[2], f[0], "")
+		vecinos = append(vecinos, map[string]string{"mac": f[2], "ip": f[0]})
 	}
-	for _, d := range ls {
-		if len(d["mac"]) < 17 {
-			continue
-		}
-		add(d["mac"], d["ip"], d["host"])
+	return ArmarClientes(ests, ls, vecinos)
+}
+
+// SeguridadAP arma el texto de seguridad del AP a partir de las claves del
+// hostapd.conf. Solo mira wpa= (y la familia wpa_* de algoritmos): jamas
+// wpa_passphrase, que el grep viejo "wpa" se tragaba y filtraba por
+// /api/status (C1).
+func SeguridadAP(conf map[string]string) string {
+	v, ok := conf["wpa"]
+	if !ok || v == "" {
+		return ""
 	}
-	var out []map[string]string
-	for _, v := range todos {
-		out = append(out, v)
-	}
-	return out
+	return "WPA" + v + "/PSK"
 }
 
 // InfoAP obtiene info del AP leyendo hostapd.conf
@@ -235,7 +353,7 @@ func InfoAP() map[string]any {
 			m["canal"] = c
 		}
 	}
-	if hw := Run("cat /opt/orangepi-repeter/configs/hostapd.conf | grep hw_mode | cut -d= -f2", 5); hw != "" {
+	if hw, ok := conf["hw_mode"]; ok {
 		switch hw {
 		case "a":
 			m["banda"] = "5 GHz"
@@ -243,8 +361,8 @@ func InfoAP() map[string]any {
 			m["banda"] = "2.4 GHz"
 		}
 	}
-	if v := Run("cat /opt/orangepi-repeter/configs/hostapd.conf | grep wpa | cut -d= -f2", 5); v != "" {
-		m["seguridad"] = "WPA" + v + "/PSK"
+	if v := SeguridadAP(conf); v != "" {
+		m["seguridad"] = v
 	}
 	if b, ok := m["bssid"].(string); ok && b == "" {
 		if mac, ok := m["mac"].(string); ok {
@@ -261,7 +379,7 @@ func InfoAP() map[string]any {
 
 // SubidaInfo obtiene info de la interfaz de subida
 func SubidaInfo() map[string]any {
-	return InfoIf(config.IfSubida)
+	return InfoIf(config.IfSubida())
 }
 
 // CanalAFrec devuelve la frecuencia central en MHz de un canal
@@ -284,7 +402,7 @@ func atoi(s string) int {
 
 // Estado obtiene el estado completo del sistema
 func Estado() map[string]any {
-	sub := InfoIf(config.IfSubida)
+	sub := InfoIf(config.IfSubida())
 	ap := InfoAP()
 
 	if gw := Run("ip route show default 2>/dev/null | awk 'NR==1{print $3}'", 6); gw != "" {
@@ -353,7 +471,7 @@ func Estado() map[string]any {
 	est["clientes"] = cs
 	est["salud"] = salud
 	est["ap_calidad"] = APCalidad(internet, ms, jit, perd, sub, len(cs))
-	est["diagnostico"] = Diagnostico(salud, sub, ap)
+	est["diagnostico"] = Diagnostico(salud, sub, ap, len(cs))
 	est["modo_actual"] = map[string]string{
 		"modo":  config.LeerModo()["modo"],
 		"banda": config.LeerModo()["banda"],
@@ -410,6 +528,84 @@ func BitrateMbps(s string) float64 {
 	return v
 }
 
+func parseContadoresRed(linea string) (rx, tx uint64, ok bool) {
+	f := strings.Fields(linea)
+	if len(f) < 17 || !strings.HasSuffix(f[0], ":") {
+		return 0, 0, false
+	}
+	r, e1 := strconv.ParseUint(f[1], 10, 64)
+	t, e2 := strconv.ParseUint(f[9], 10, 64)
+	if e1 != nil || e2 != nil {
+		return 0, 0, false
+	}
+	return r, t, true
+}
+
+func rendimientoDesdeContadores(rx0, tx0, rx1, tx1 uint64, segundos float64) (float64, float64) {
+	if segundos <= 0 || rx1 < rx0 || tx1 < tx0 {
+		return 0, 0
+	}
+	return float64(rx1-rx0) * 8 / segundos / 1e6, float64(tx1-tx0) * 8 / segundos / 1e6
+}
+
+var rendimiento = struct {
+	mu             sync.Mutex
+	t              time.Time
+	rx, tx         uint64
+	bajada, subida float64
+}{}
+
+func leerContadores(ifname string) (uint64, uint64) {
+	f, err := os.Open("/proc/net/dev")
+	if err != nil {
+		return 0, 0
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		linea := sc.Text()
+		if !strings.HasPrefix(strings.TrimSpace(linea), ifname+":") {
+			continue
+		}
+		rx, tx, ok := parseContadoresRed(linea)
+		if ok {
+			return rx, tx
+		}
+	}
+	return 0, 0
+}
+
+// MedicionRendimiento calcula el ancho de banda real del uplink con el delta
+// de contadores del kernel. La muestra se cachea 30 s para no bloquear la API y suavizar el ruido.
+func MedicionRendimiento(ifname string) (bajada, subida float64) {
+	rx, tx := leerContadores(ifname)
+	ahora := time.Now()
+	rendimiento.mu.Lock()
+	defer rendimiento.mu.Unlock()
+	if !rendimiento.t.IsZero() {
+		if d := ahora.Sub(rendimiento.t).Seconds(); d >= 30 && rx >= rendimiento.rx && tx >= rendimiento.tx {
+			rendimiento.bajada, rendimiento.subida = rendimientoDesdeContadores(rendimiento.rx, rendimiento.tx, rx, tx, d)
+		}
+	}
+	if rendimiento.t.IsZero() || ahora.Sub(rendimiento.t) >= 30*time.Second {
+		rendimiento.t, rendimiento.rx, rendimiento.tx = ahora, rx, tx
+	}
+	return rendimiento.bajada, rendimiento.subida
+}
+
+// IniciarMedicionRendimiento toma muestras cada 30 s desde que arranca el
+// backend: asi /api/status ya trae el primer valor real sin esperar a que el
+// navegador este abierto medio minuto.
+func IniciarMedicionRendimiento() {
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			MedicionRendimiento(config.IfSubida())
+		}
+	}()
+}
+
 // MedicionPing mide la latencia con tres pings
 func MedicionPing() (avg, jit, perd int) {
 	out := Run("ping -c3 -i0.2 -W1 8.8.8.8 2>/dev/null", 10)
@@ -441,7 +637,7 @@ func MedicionPing() (avg, jit, perd int) {
 }
 
 // Diagnostico genera el diagnostico del sistema
-func Diagnostico(salud map[string]any, sub, ap map[string]any) map[string]any {
+func Diagnostico(salud map[string]any, sub, ap map[string]any, conec int) map[string]any {
 	str := func(m map[string]any, k string) string { v, _ := m[k].(string); return v }
 	apSSID, upSSID := str(ap, "ssid"), str(sub, "ssid")
 
@@ -477,10 +673,36 @@ func Diagnostico(salud map[string]any, sub, ap map[string]any) map[string]any {
 		return diagnosticoSinAsociacion(sub, ap, dirs, upSSID)
 	case salud["internet"] != true:
 		return diagnosticoSinInternet(sub, ap, dirs, upSSID)
+	case esServicioDetenido(salud):
+		return diagnosticoServicioDetenido(sub, ap, dirs, upSSID)
 	case salud["dns"] == false:
 		return diagnosticoSinDNS(sub, ap, dirs, upSSID)
 	default:
-		return diagnosticoOK(sub, ap, dirs, upSSID)
+		return diagnosticoOK(sub, ap, dirs, upSSID, conec)
+	}
+}
+
+// esServicioDetenido cubre los estados terminales de systemctl is-active.
+// activating y deactivating son transitorios (un reinicio en curso): no son
+// una averia, y marcarla haria parpadear el panel cada vez que se aplica un
+// cambio. El vacio significa que el comando no respondio: no se pudo comprobar,
+// que tampoco es un fallo.
+func esServicioDetenido(salud map[string]any) bool {
+	s, _ := salud["servicio"].(string)
+	return s == "inactive" || s == "failed" || s == "not-found"
+}
+
+func diagnosticoServicioDetenido(sub, ap map[string]any, dirs []map[string]string, upSSID string) map[string]any {
+	return map[string]any{
+		"motivo":      "servicio_detenido",
+		"titulo":      "El servicio del repetidor esta detenido",
+		"detalle":     "La red del punto de acceso y esta pagina siguen funcionando, pero el servicio que mantiene la conexion con el router esta detenido. Mientras la placa no se reinicie el enlace sigue, pero si se cae no se reconectara sola.",
+		"direcciones": dirs,
+		"pasos": []string{
+			"Pulse Reiniciar en la seccion Sistema de esta misma pagina (apartado Mantenimiento).",
+			"Compruebe en el detalle de comprobaciones, al final de la pagina, que la fila Servicio del repetidor pasa a Correcto.",
+			"Si vuelve a detenerse, reinicie la placa: al encender, el servicio arranca solo.",
+		},
 	}
 }
 
@@ -548,11 +770,17 @@ func diagnosticoSinDNS(sub, ap map[string]any, dirs []map[string]string, upSSID 
 	}
 }
 
-func diagnosticoOK(sub, ap map[string]any, dirs []map[string]string, upSSID string) map[string]any {
+func diagnosticoOK(sub, ap map[string]any, dirs []map[string]string, upSSID string, conec int) map[string]any {
+	det := "La placa se conecta al router, tiene salida a Internet y emite su red wifi sin clientes conectados por ahora."
+	if conec == 1 {
+		det = "La placa se conecta al router, tiene salida a Internet y emite su red wifi con 1 cliente conectado."
+	} else if conec > 1 {
+		det = fmt.Sprintf("La placa se conecta al router, tiene salida a Internet y emite su red wifi con %d clientes conectados.", conec)
+	}
 	return map[string]any{
 		"motivo":      "ok",
 		"titulo":      "Todo correcto",
-		"detalle":     "La placa se conecta al router, tiene salida a Internet y emite su red wifi con clientes conectados.",
+		"detalle":     det,
 		"direcciones": dirs,
 		"pasos":       []string{},
 	}
@@ -560,6 +788,15 @@ func diagnosticoOK(sub, ap map[string]any, dirs []map[string]string, upSSID stri
 
 // APCalidad arma el objeto de las cuatro fichas de Punto de acceso
 func APCalidad(internet bool, ms, jit, perd int, sub map[string]any, conec int) map[string]any {
+	bajadaReal, subidaReal := MedicionRendimiento(config.IfSubida())
+	var realBaj, realSub, mbHora any = nil, nil, nil
+	if bajadaReal > 0 {
+		realBaj = bajadaReal
+		mbHora = bajadaReal * 450
+	}
+	if subidaReal > 0 {
+		realSub = subidaReal
+	}
 	var bajada, subida, neg any = nil, nil, nil
 	if v, ok := sub["rx_bitrate"].(string); ok && v != "" {
 		if f := BitrateMbps(v); f > 0 {
@@ -582,7 +819,9 @@ func APCalidad(internet bool, ms, jit, perd int, sub map[string]any, conec int) 
 			}
 		}
 	}
-	max := 2007
+	// Sin max_num_sta en hostapd.conf el max real es lo que soporte el
+	// driver (no un numero inventado); va null, no 2007 (B6).
+	var max any = nil
 	if v := config.LeerKV("/opt/orangepi-repeter/configs/hostapd.conf")["max_num_sta"]; v != "" {
 		if n := Atoi(v); n > 0 {
 			max = n
@@ -608,10 +847,13 @@ func APCalidad(internet bool, ms, jit, perd int, sub map[string]any, conec int) 
 			"dispositivos": []any{},
 		},
 		"velocidad": map[string]any{
-			"bajada":    bajada,
-			"subida":    subida,
-			"jitter_ms": jitV,
-			"negociada": neg,
+			"bajada":      bajada,
+			"subida":      subida,
+			"real_bajada": realBaj,
+			"real_subida": realSub,
+			"mb_por_hora": mbHora,
+			"jitter_ms":   jitV,
+			"negociada":   neg,
 		},
 		"estabilidad": map[string]any{
 			"snr":         nil,
@@ -620,7 +862,7 @@ func APCalidad(internet bool, ms, jit, perd int, sub map[string]any, conec int) 
 			"perdida_pct": perdV,
 		},
 		"capacidad": map[string]any{
-			"clientes":         0,
+			"clientes":         conec,
 			"max":              max,
 			"por_usuario_mbps": porUsu,
 			"ctrl":             "airtime fairness",

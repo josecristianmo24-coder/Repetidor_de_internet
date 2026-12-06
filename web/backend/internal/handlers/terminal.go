@@ -22,15 +22,19 @@ type Comando struct {
 	Nombre string `json:"nombre"`
 	Desc   string `json:"desc"`
 	Cmd    string `json:"-"`
+	// Subida es el sufijo tras "iw dev <iface>" para los comandos que dependen
+	// de la interfaz de subida: se resuelve al ejecutar, no al arrancar el
+	// proceso (hallazgo 19).
+	Subida string `json:"-"`
 }
 
 var catalogo = []Comando{
 	{ID: "iw_dev", Grupo: "Interfaz wifi", Nombre: "Ver las interfaces",
 		Desc: "Lista las placas wifi y su modo.", Cmd: "iw dev"},
 	{ID: "subida_link", Grupo: "Interfaz wifi", Nombre: "Detalle de la subida",
-		Desc: "A que router esta unida, con que senal, canal y velocidad.", Cmd: "iw dev " + config.IfSubida + " link"},
+		Desc: "A que router esta unida, con que senal, canal y velocidad.", Subida: "link"},
 	{ID: "subida_info", Grupo: "Interfaz wifi", Nombre: "Modo de la placa de subida",
-		Desc: "Datos de la interfaz que se asocia al router.", Cmd: "iw dev " + config.IfSubida + " info"},
+		Desc: "Datos de la interfaz que se asocia al router.", Subida: "info"},
 	{ID: "ap_info", Grupo: "Interfaz wifi", Nombre: "Modo del punto de acceso",
 		Desc: "Datos de la interfaz que emite la red.", Cmd: "iw dev " + config.IfAP + " info"},
 	{ID: "ap_scan", Grupo: "Interfaz wifi", Nombre: "Escanear redes",
@@ -134,15 +138,38 @@ func PostComando(w http.ResponseWriter, r *http.Request) {
 		ErrorResponse(w, "ese comando no esta en la lista", 400)
 		return
 	}
+	cmd := c.Cmd
+	if c.Subida != "" {
+		cmd = "iw dev " + config.IfSubida() + " " + c.Subida
+	}
 	inicio := time.Now()
-	salida := service.Run(c.Cmd, 45)
+	salida := service.Run(cmd, 45)
 	if len(salida) > MaxSalida {
 		salida = salida[:MaxSalida] + "\n\n... (salida recortada)"
 	}
 	JsonResp(w, map[string]any{
-		"id": c.ID, "nombre": c.Nombre, "cmd": c.Cmd,
+		"id": c.ID, "nombre": c.Nombre, "cmd": cmd,
 		"salida": salida, "ms": time.Since(inicio).Milliseconds(),
 	})
+}
+
+// filtraSecretos B4: el panel de logs no debe reflejar lineas con secretos
+// si algun dia un comando las imprimiera (psk=, passphrase=, password=).
+func filtraSecretos(s string) string {
+	if s == "" {
+		return s
+	}
+	var out []string
+	for _, ln := range strings.Split(s, "\n") {
+		low := strings.ToLower(ln)
+		if strings.Contains(low, "psk=") || strings.Contains(low, "passphrase=") ||
+			strings.Contains(low, "password=") || strings.Contains(low, "wpa_passphrase") {
+			out = append(out, "[linea ocultada: puede contener un secreto]")
+			continue
+		}
+		out = append(out, ln)
+	}
+	return strings.Join(out, "\n")
 }
 
 func GetLogs(w http.ResponseWriter, r *http.Request) {
@@ -150,8 +177,8 @@ func GetLogs(w http.ResponseWriter, r *http.Request) {
 	if n <= 0 || n > 400 {
 		n = 120
 	}
-	rep := service.Run("tail -n "+fmt.Sprint(n)+" /var/log/repetidor.log", 10)
-	wifi := service.Run("tail -n 30 /var/log/conectar-wifi.log", 8)
+	rep := filtraSecretos(service.Run("tail -n "+fmt.Sprint(n)+" /var/log/repetidor.log", 10))
+	wifi := filtraSecretos(service.Run("tail -n 30 /var/log/conectar-wifi.log", 8))
 	partes := []string{}
 	if rep != "" {
 		partes = append(partes, "== punto de acceso =="+rep)
@@ -182,7 +209,7 @@ func PostReiniciar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	JsonResp(w, map[string]any{"status": "reiniciando", "servicio": "orangepi-repeter"})
-	go func() { service.Run("systemctl restart orangepi-repeter", 180) }()
+	service.ReiniciarRepeter()
 }
 
 func GetIndex(w http.ResponseWriter, r *http.Request) {

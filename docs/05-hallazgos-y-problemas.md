@@ -3,6 +3,8 @@
 Este documento existe porque durante la puesta en marcha se perdieron bastante
 tiempos en dos fallos que no eran obvios. Si algo vuelve a romperse, empezá por acá.
 
+Convención de evidencia y regla de gestión "solo serie, no WiFi del AP": ver `07-protocolo-serial-y-evidencias.md`.
+
 ---
 
 ## 1. `ctrl_interface` rompe la asociación en esta placa
@@ -76,11 +78,13 @@ primera iteración, el script responde `OK` y systemd marca el servicio
 (la correcta), pero `iw dev ... link` no mostraba nada y el ping a `1.1.1.1`
 fallaba.
 
-**Cómo verificar de verdad.** La asociación real se lee del kernel, no de la IP:
+**Cómo verificar de verdad.** La asociación real se lee del kernel, no de la IP
+(en la sesión original del hallazgo9 la subida era el RT3070; en medición por serie 2026-12-03 es el AIC8800D80,
+ver hallazgo18):
 
 ```bash
-sudo iw dev wlx000c43af05e7 link     # debe decir "Connected to <bssid>"
-ping -c2 8.8.8.8                     # y el ping tiene que salir
+sudo /usr/sbin/iw dev wlxc83a35ae2b24 link   # debe decir "Connected to <bssid>"
+ping -c2 8.8.8.8                             # y el ping tiene que salir
 ```
 
 Toda verificación de red en esta placa debe incluir el ping, no solo la IP.
@@ -131,7 +135,7 @@ Ahí sale `Line 6: unknown configuration item 'band'`.
 
 ---
 
-## 6. La placa no tiene RTC y el ISP bloquea NTP
+## 6. La placa no tiene RTC y NTP no arrancaba (no era el ISP)
 
 **Síntoma.** El reloj de la Orange Pi iba **59 días atrasado** (arrancaba en
 julio, estamos en septiembre). Las 3 unidades de `systemd-timesyncd` contra
@@ -158,6 +162,32 @@ El síntoma era sutil: la hora **absoluta** ya era correcta (el script setea en
 UTC), pero la hora local mostrada quedaba una hora corrida. Por eso el reloj
 "parecía bien" en un chequeo y estaba mal en otro.
 
+**Actualización 2026-10-22: `Packet count: 0` no lo causaba el ISP.** Prueba
+directa en UDP/123 contra `pool.ntp.org` respondió sin problema, y
+`systemd-timesyncd` sincroniza al instante al abrirle su gate de red. La causa
+real: el daemon solo conecta si `network_is_online()` es true, y en esta placa
+`systemd-networkd` reportaba `ONLINE_STATE=offline` porque su único link
+gestionado era `end0` sin cable (`REQUIRED_FOR_ONLINE=yes`); los enlaces WiFi
+quedaban `unmanaged` y no contaban para el agregado. El gate se abrió
+gestionando el AP:
+
+- `scripts/systemd-network/30-ap-wlan0.network` (instalado en
+  `/etc/systemd/network/`): `[Match] Name=wlan0`, `Address=10.42.0.1/24`,
+  `ConfigureWithoutCarrier=yes`. Es la misma address que ya pone
+  `iniciar-hotspot.sh`, sin DHCP, así que no choca con nada.
+- `scripts/systemd-network/20-wired.network`: se agregó
+  `[Link] RequiredForOnline=no` a la config original de Armbian (end0 deja de
+  ser obligatorio para el estado global).
+
+Resultado verificado: `ONLINE_STATE=partial`, `System clock synchronized: yes`
+contra `0.debian.pool.ntp.org`, poll cada ~64 s — **la hora se corrige sola en
+cada arranque, apenas hay internet**. Antes del primer sync el arranque ya
+restaura la última hora guardada en `/var/lib/systemd/clock` (por eso ya no
+arranca en 1970). El workaround HTTP (`clock-http.sh`) sigue instalado como red
+de seguridad, y el backend (`RelojEstado()` en `service.go`) sigue verificando
+contra la cabecera `Date:` de HTTP. El RTC sigue muerto: sin NTP ni HTTP el
+reloj queda corrido tras cada apagado.
+
 ---
 
 ## 6b. El dominio regulatorio estaba en `country=00`
@@ -177,8 +207,12 @@ sudo iw reg set MX     # el kernel muestra 98, que es el código interno de MX
 Antes: `(5170 - 5250 @ 80), (N/A, 17), (N/A), AUTO-BW`
 Después: `(5170 - 5250 @ 80), (6, 20), (N/A), AUTO-BW`
 
-Persistente con `regdom.service` (`Before=orangepi-repeter.service`, enabled),
-porque `iw reg set` en runtime no sobrevive un reinicio.
+Persistencia con `regdom.service` (`Before=orangepi-repeter.service`, enabled),
+porque `iw reg set` en runtime no sobrevive un reinicio. **Ojo (auditoría
+del 22-oct-2026):** la unit corre en cada arranque (`systemctl status` OK,
+journal con exit 0), pero al medir después el dominio efectivo reporta
+`country US`. La causa no se pudo confirmar en solo lectura; el
+`MX` manual sigue sirviendo para la sesión de trabajo.
 
 **Nota:** `cfg80211` en este kernel **no expone** el parámetro de módulo
 `regdom` (`modinfo cfg80211 | grep parm` vacío), así que la vía del módulo no
@@ -228,6 +262,12 @@ Si el marcador `__OPIEND_<n>__` aparece, el comando corrió.
 
 ## 9. Topología y BSSIDs reales
 
+> **Tabla histórica.** Mide la sesión del hallazgo9, con el RT3070 como subida.
+> Hoy (22-oct-2026) la subida es el dongle AIC8800D80 `wlxc83a35ae2b24`
+> (hallazgo18) y el router ARRIS-72F2 reporta BSSID `38:4c:90:d3:72:f0`; el
+> AP interno sigue en `wlan0` (`94:23:72:0f:22:62`). El RT3070 quedó de
+> reserva vivo.
+
 Datos medidos, no supuestos:
 
 | Radio | Interfaz | Rol | BSSID/MAC | Vel. | Señal vista desde la lap |
@@ -238,9 +278,9 @@ Datos medidos, no supuestos:
 
 Router: `ARRIS-72F2`, BSSID `38:4C:90:D3:72:F0`, **solo 2.4 GHz**, canal 6.
 
-**Por qué el RT3070 va de subida y no de AP:** es 1x1 y lento (65 Mbit/s), pero
+**Por qué el RT3070 iba de subida y no de AP (en esa medición):** es 1x1 y lento (65 Mbit/s), pero
 su antena grande es la que mejor atraviesa un piso. La señal de la Orange Pi
-subiendo al router es de las mejores disponibles, y la banda también importa: si
+subiendo al router era de las mejores disponibles, y la banda también importa: si
 la Orange Pi usara el mismo radio 5 GHz para subir y para servir, la cobertura
 se reduce.
 
@@ -279,8 +319,9 @@ canal 6 del router. Para eso alcanza con editar `hw_mode=g` y `channel=11` en
   obsoletos y no los usa nadie. El servicio usa `scripts/`. Deberían borrarse
   para que nadie los edite por error.
 
-Resueltos en esta sesión: la zona horaria (`America/Mexico_City`) y el dominio
-regulatorio (`MX`).
+Resueltos en esta sesión: la zona horaria (`America/Mexico_City`) y el intento
+de dominio regulatorio (`MX`; ver 6b: la unit existe pero el dominio efectivo
+sigue reportando US al medir).
 
 
 ---
@@ -306,6 +347,10 @@ Todo el camino de datos estaba bien, y con contadores que lo demuestran:
 -A POSTROUTING -o wlx000c43af05e7 -j MASQUERADE
 -P FORWARD ACCEPT        net.ipv4.ip_forward = 1
 ```
+
+(Contadores de la sesión original del hallazgo12, con el RT3070 como subida;
+la forma del camino es la misma con el AIC8800D80, cambiando el nombre de la
+interfaz.)
 
 Es decir: 3791 paquetes salieron del AP hacia internet y 10993 volvieron. El
 NAT funcionaba. También funcionaban `hostapd`, el DHCP y la asociación.
@@ -570,8 +615,9 @@ ese problema.
 ### Verificación
 
 Con el SSID con espacios, el `source` produce el valor correcto y el AP arranca
-con `ssid=ARRIS-72F2 2DO PISO`. Hoy `modo.conf` se ve como
-`modo="mismo_ssid"`, etc.
+con `ssid=ARRIS-72F2 2DO PISO`. En la verificación de ese momento `modo.conf`
+decía `modo="mismo_ssid"`; hoy (22-oct-2026) dice `modo="ssid_indep"` — el
+archivo cambia con cada guardado desde la web.
 
 ---
 
@@ -632,7 +678,704 @@ Y la placa volvió sola al estado normal al restaurar `redes.conf` y reiniciar.
 
 ---
 
+## 18. Dongle WiFi USB Steren (AIC8800D80): dos parches al driver DKMS
+
+Contexto: dongle WiFi6 USB de Steren con chipset AIC8800D80, driver de
+terceros `aic8800-fdrv-dkms/6.4.3.0` (fork de ronnyf sobre el código de AIC
+Semi), instalado en la placa en `/usr/src/aic8800-fdrv-dkms-6.4.3.0/`. Kernel
+Armbian `6.18.44-current-sunxi64` (H616, Orange Pi Zero 3). Verificado contra
+la placa el 2026-10-22. Hicieron falta dos parches: uno para que el módulo
+cargara sin tirar el kernel, otro para que el driver conociera el ID USB final
+del dongle.
+
+### Cómo se presenta el dongle (secuencia de modos)
+
+| Modo | ID USB | product | Qué pasa |
+| --- | --- | --- | --- |
+| Pendrive (MSC) | `a69c:572f` | trae `setup.exe` | Arranca como memoria; hay que `eject /dev/sda` |
+| WiFi transitorio | `368b:8d80` | "AIC Wlan" | Cambia de modo tras el eject; el driver lo conocía |
+| WiFi final | `368b:8d8e` | "AIC 8800D80" | El que usa el dongle en servicio → probe automático → interfaz `wlxc83a35ae2b24` |
+
+### Parche 1: el módulo crasheaba el kernel al cargarlo
+
+**Síntoma.** Un oops de kernel al hacer `modprobe aic8800_fdrv`:
+
+```
+BUG_ON(!page) en patch_map() (arch/arm64/kernel/patching.c, kernel v6.18)
+  ftrace_init_nop → aarch64_insn_write_literal_u64 → vmalloc_to_page(...)
+```
+
+`vmalloc_to_page` recibía la dirección de una entrada ftrace desalineada y
+devolvía NULL.
+
+**Causa raíz.** La fuente del aic genera secciones `.text.unlikely` con
+alineación 4 (por partial-inlining de GCC a causa de `cmd_dump.part.0`), que
+caen en offset ≡ 4 (mod 8) dentro del módulo. El kernel se compiló con
+`CONFIG_FUNCTION_ALIGNMENT=8` y sin `CONFIG_READABLE_ASM`, así que la build
+externa **no** pasa `-fno-partial-inlining`. En el sitio de parcheo,
+`ftrace_call_adjust` devuelve offset 0 ("Misaligned patch-site"), `rec->ip`
+queda en 0, `ALIGN_DOWN(0-12, 8)` envuelve a ~0 → `vmalloc_to_page(NULL)` →
+`BUG_ON(!page)`. Solo este driver lo provoca: ni `8192eu` ni los módulos
+in-tree emiten `.text.unlikely` con el mismo toolchain.
+
+**Fix.** Línea 1 añadida en los DOS Makefiles:
+
+```
+ccflags-y += -fno-reorder-blocks-and-partition -fno-partial-inlining
+```
+
+en:
+
+- `/usr/src/aic8800-fdrv-dkms-6.4.3.0/aic8800_fdrv/Makefile`
+- `/usr/src/aic8800-fdrv-dkms-6.4.3.0/aic_load_fw/Makefile`
+
+Para reaplicar (idempotente, sirve tras reinstalar el .deb):
+
+```bash
+for m in aic8800_fdrv aic_load_fw; do
+  f=/usr/src/aic8800-fdrv-dkms-6.4.3.0/$m/Makefile
+  grep -q 'fno-partial-inlining' "$f" || \
+    sed -i '1i ccflags-y += -fno-reorder-blocks-and-partition -fno-partial-inlining' "$f"
+done
+```
+
+**Verificación.**
+
+```bash
+readelf -S aic8800_fdrv.ko | grep text.unlikely    # 0 resultados
+sudo modprobe aic8800_fdrv                          # limpio: FWR-0/DRV-0 y
+                                                    # "usbcore: registered new interface driver aic8800_fdrv"
+```
+
+### Parche 2: el driver no conocía el ID USB 368b:8d8e
+
+**Síntoma.** Tras el `eject`, el dongle pasa a su modo WiFi final con ID
+`368b:8d8e`, y el probe imprimía `aicwf_usb_probe ... unsupported` (el
+`chipmatch` no tenía ese caso) y, al limpiar, un oops secundario en
+`aicwf_usb_free_urb` (NULL). El driver solo conocía `a69c:8d80`, que es el ID
+transitorio.
+
+**Fix en 3 puntos** (todos en `/usr/src/aic8800-fdrv-dkms-6.4.3.0/aic8800_fdrv/`):
+
+a) `aicwf_usb.h`: añadir en **los dos** bloques de defines (líneas ~35 y ~44;
+   hay dos `#if` de plataforma):
+
+```c
+#define USB_PRODUCT_ID_AIC8800D8E 0x8d8e
+```
+
+b) `aicwf_usb.c`, función `aicwf_usb_chipmatch` (rama D81-family, línea
+   ~2328): añadir `|| pid == USB_PRODUCT_ID_AIC8800D8E` al final de la
+   condición que asigna `chipid = PRODUCT_ID_AIC8800D81` con rx_aggr.
+
+c) `aicwf_usb.c`, `id_table` (~línea 2621):
+
+```c
+{USB_DEVICE(USB_VENDOR_ID_AIC_V2, USB_PRODUCT_ID_AIC8800D8E)},
+```
+
+`USB_VENDOR_ID_AIC_V2` es `0x368B` y ya estaba definido en `aicwf_usb.h`.
+
+**Verificación.** Tras `sudo dkms install aic8800-fdrv-dkms/6.4.3.0`, `depmod`
+regenera `modules.alias` con el alias nuevo, así que el driver se **auto-carga
+al enchufar** el dongle y aparece la interfaz `wlxc83a35ae2b24`.
+
+### Persistencia (ojo)
+
+Los dos parches viven en `/usr/src`, así que **sobreviven reboots y
+`dkms rebuild`** (un upgrade de kernel solo recompila; ver `docs/06` para los
+fallo DKMS del upgrade). **Se pierden si se reinstala el .deb**: `dpkg -i`
+reescribe `/usr/src` y los pisa. Tras reinstalar el .deb hay que reaplicar el
+sed del parche 1, los 3 puntos del parche 2 y volver a correr `dkms install`.
+
+---
+
+## 19. El backend web sigue hablando con la interfaz antigua del uplink
+
+**Contexto.** Con el [hallazgo 18](#18-dongle-wifi-usb-steren-aic8800d80-dos-parches-al-driver-dkms)
+el uplink pasó del dongle Ralink RT3070 (`wlx000c43af05e7`) al AIC8800D80
+(`wlxc83a35ae2b24`). Los scripts de red ya prueban ambos nombres como
+candidatos, pero el backend Go no: definía `IfSubida = "wlx000c43af05e7"` como
+constante, y esa constante alimentaba el estado del uplink, `/api/escanear`,
+`/api/redes` y dos comandos de la consola (`subida_link`, `subida_info`).
+
+**Síntoma (verificado por serie y por API el 2026-10-22, antes del fix).** Con
+el repetidor funcionando —asociado al router, con internet (41 ms) y NAT
+activa— la web del panel mostraba la subida "abajo", `diagnostico.motivo =
+sin_asociacion` y `direcciones = []`. En `/api/status`, `uplink.interfaz`
+decía `wlx000c43af05e7`, `uplink.mac` devolvía `(sin salida) exit status 1` y
+ssid, ip, señal y canal salían vacíos o en 0. Es decir: el diagnóstico de la
+web mentía justo en el caso que existe para describir.
+
+**Qué NO está roto.** El AP, el DHCP, los clientes, el DNS, el reloj, el NAT y
+`salud.internet` salen bien; la placa repite sin problemas. El bug era de
+lectura, no de red.
+
+**Solución (desplegado y verificado en vivo el 23-oct-2026).** Misma
+idea que en los scripts: `config.go` ahora detecta la interfaz de subida por
+candidatos (`wlxc83a35ae2b24`, `wlx000c43af05e7`, o la que exista con IP de la
+red raíz) vía `CandidatosSubida`/`DetectarSubida`/`IfSubida` (con
+`uplink_if` opcional en `modo.conf` para forzar una), `service.go` y
+`terminal.go` usan esa detección, y hay tests con RED→GREEN. Desplegado con
+`web/desplegar.sh` el 23-oct-2026 con autorización del usuario; verificado en
+vivo: `uplink.interfaz = wlxc83a35ae2b24`, `estado = arriba`, `motivo = ok`,
+`/api/status` en ~1.4 s (antes hasta 18 s con el bug). El RT3070 sigue vivo
+como reserva, así que la detección por candidatos es la que cubre los dos
+casos.
+
+---
+
+## 20. Internet "deplorable": power save del dongle, colas sin AQM y hostapd roto por dos lineas de mas
+
+**Contexto.** El usuario reporto que abrir paginas con el repetidor era lento
+comparado con conectarse directo al modem. Investigacion con mediciones (1-nov
+2026): el AP 5 GHz daba 135 Mbps y ping de 2.9 ms al cliente (no era el
+cuello de botella), pero el uplink 2.4 GHz oscilaba (MCS 1-4, senal -66 dBm)
+y el ping de internet a traves del repetidor llegaba a 462 ms (avg 242, mdev
+148) con solo 0.6-0.76 Mbps. Tres causas confirmadas: (1) el driver AIC8800
+trae `ps_on=1` (power save de FIRMWARE; el `iw set power_save off` de los
+scripts solo apaga el de mac80211), (2) las ~257 colas mq del dongle iban con
+`pfifo_fast` (hasta 1000 paquetes por cola, sin AQM) = bufferbloat puro, y (3)
+congestion real de 2.4 GHz (vecinos en canales adyacentes).
+
+**Soluciones aplicadas (repo + placa, 1-nov-2026).**
+
+- `/etc/modprobe.d/aic8800.conf`: `options aic8800_fdrv ps_on=0`.
+- `/etc/sysctl.d/99-sqm.conf`: `net.core.default_qdisc=cake` (fuente en
+  `scripts/sysctl.d/`). Ojo: en este kernel+driver `tc qdisc replace` sobre
+  los hijos mq falla con "Failed to find specified qdisc", asi que el SQM NO
+  va por tc sino por default_qdisc, que mq aplica al registrar cada cola.
+- `conectar-wifi.sh` (N2): verificacion de cake al final ("SQM cake activo").
+- `iniciar-hotspot.sh` (N3): hostapd con `ctrl_interface=/var/run/hostapd`.
+
+**Dos lineas que rompieron el AP (no volver a agregarlas).** En la misma
+pasada se probo agregar al generador de hostapd.conf:
+
+1. `country_code=MX` -> hostapd moria en `COUNTRY_UPDATE` ("Interface
+   initialization failed"); el servicio entero fallaba, el AP nunca subia y la
+   placa parecia muerta (solo se veia el WiFi raiz).
+2. `vht_oper_chwidth=1` -> con el driver Unisoc (reporta canales fantasma
+   0/2/6/10... en la lista) hostapd cae en "DFS chan_idx seems wrong;
+   vht-oper-width: 1" y la inicializacion falla. El AP negocia 80 MHz igual
+   sin esa linea (medido).
+
+Tambien se retiro `iw reg set MX` de N2: en la regdb de este kernel MX dejo
+el AP a 17 dBm (default/US eran 23) sin ningun beneficio. El regdomain
+default del arranque ya funcionaba.
+
+**El susto del board "muerto" (1-nov).** Tras un reboot el AP no volvio y la
+placa no respondia por SSH: en realidad el arranque de las 19:03 termino
+bien (`Finished orangepi-repeter.service`); el cable serie (daemon
+`opi-serial.py`) abierto mientras la placa booteaba metio basura en TX que
+interumpio el autoboot de U-Boot (prompt `>` sin arrancar). Recuperado por
+serie: `boot` con `\r\n` (U-Boot de este board no ejecuta con LF solo) y
+despues login `jose`. Leccion: cerrar el daemon serie ANTES de reiniciar.
+
+**Resultados (1-nov-2026, tras los fixes, mismo escenario).** Con el stack
+completo (ps_on=0 + cake + boot limpio): ping a traves del repetidor avg 74
+ms / mdev 7.5 / max 95 (antes 242/148/462) y curl 3.1 Mbps (antes 0.6-0.76).
+`NTPSynchronized=yes` tras reboot (el fix del reloj del hallazgo 6 sobrevive
+al reinicio). A las ~19:30 (hora pico) el aire 2.4 GHz se degrado otra vez
+(ping al propio router 374 ms avg, RX en MCS 0, curl directo del board 1.6
+kbps): no es el reenvio sino el enlace/ISP. Mapa de canales de esa hora:
+ch6 (ARRIS, -55) apretado entre Familia ch4 (-52, se solapa) y ch7 (-72);
+ch1 con INFINITUM -52 y Megacable -62; ch11 con Mega -56. Acciones que
+quedan del informe y dependen de fisica/admin del router: mover el canal del
+ARRIS a 1 o 11, y poner el dongle en cable USB de extension (objetivo -55
+dBm o mejor). El dongle solo ve 2.4 GHz del ARRIS (sin 5 GHz a la vista), asi
+que uplink en 5 GHz no es opcion sin tocar el modem.
+
+---
+
+## 21. Uplink por cable: el script solo hablaba WiFi
+
+**Sintoma (23-nov-2026):** al conectar un cable ethernet a la Orange Pi en otra red y
+desconectar el dongle AIC, la placa NO repitio el internet.
+
+**Causa:** `scripts/conectar-wifi.sh` solo aceptaba `wlx[0-9a-f]{12}` como
+`uplink_if` y su autodeteccion solo miraba los dongles WiFi. Con el cable puesto,
+la placa caia al default RT3070, `wpa_supplicant` fallaba y nunca se pedia IP por
+`end0`. Ademas `systemd-networkd` le pone IP estatica 192.168.1.50/24 a `end0`
+(`20-wired.network`), que solo sirve en el banco. El backend tampoco aceptaba
+`end0` en `ValidaInterfazSubida()` (config.go).
+
+**Fix desplegado 23-nov-2026:** `es_uplink()` acepta `wlx...` o `end0`;
+autodeteccion con prioridad de cable SOLO si tiene link (`LOWER_UP`, asi una placa
+sin cable sigue usando WiFi como antes); rama cable sin wpa_supplicant/iw, con
+`ip addr flush` + `dhclient end0` y verificacion por IP (no por SSID);
+`netwatch.sh` no relanza wpa_supplicant cuando el uplink es cable; el backend
+acepta `end0` y hay tests nuevos (`go test ./...` OK). Respaldos en la placa:
+`conectar-wifi.sh.bak-20261123-183446`, `netwatch.sh.bak-20261123-183446` y
+`backup-deploy-20261123-183511`.
+
+**Uso:** forzar con `uplink_if=end0` en `modo.conf` (atencion: un guardado desde
+la web reescribe modo.conf y lo borra, ver docs/04), o dejar autodeteccion con
+cable conectado. Ojo: cable con captive portal (hotel/cafe) no funciona sin
+autenticar el MAC desde un navegador.
+
+---
+
+## 22. Latencia "fluvial" despues de dias arriba: es RF + ISP, no desgaste
+
+**Sintoma (26-nov-2026):** el repetidor llevaba ~9 dias conectado y la latencia
+subia y bajaba.
+
+**Evidencia antes del reset (solo lectura):** uptime 8d23h, load 0.00, temp
+42-43 C, cake activo, 0% de perdida. El numero del panel es `ping -c3 -i0.2
+8.8.8.8` lanzado desde la placa (`service.go:510`), muestra corta y ruidosa.
+Placa→gateway: 2-5 ms con rafagas de 45-104 ms (contencion del aire 2.4 GHz;
+ARRIS en ch1 con Megacable en ch1 y Familia Pastor en ch4). Placa→8.8.8.8:
+179 ms avg / 81 ms mdev / 292 ms max, sin perdida: el salto grande estaba
+**despues del gateway** (bufferbloat en el modem/ISP). La laptop estaba en 2.4
+GHz directo a -66 dBm / MCS0, no en el AP 5 GHz.
+
+**Intervencion del usuario:** reset de fabrica del TG862A con clip (26-nov).
+
+**Resultado post-reset:** el router paso de ch1 a **ch6**, donde INFINITUM0BB1
+aparece con signal 79 (vecino fuerte): placa→gateway 41 ms avg / 131 ms mdev /
+533 ms max (RF peor). Pero placa→8.8.8.8 bajo a **39 ms avg / 8 ms mdev / 67
+ms max**: el reset si liquido el bufferbloat del ISP. Neto: latencia a internet
+mucho mejor, jitter residual en el tramo WiFi.
+
+**Acceso admin tras el reset:** NO se recupero. `login?arg=b64(admin:password)`
+sigue dando 200 len=0; `/factory/*` y `tech_support_cgi` siguen 404;
+`checkPassword` da false para password/admin/arris/technician; POTD de hoy
+(XCA2Y1R7NJ, seed default) rechazado en la CLI SSH. La izzi reprovisiona el
+movedor y el firmware 2019 no trae esos endpoints. Canal ch6 queda sin poder
+cambiar por software; un cable al router no llega (descartado).
+
+**Backup:** `/opt/orangepi-repeter/backup-manual-20261126-195952/` (configs,
+scripts y binario repeter). Pendiente de decision: medicion estable del panel,
+tope de ancho de banda en cake (probablemente inutil: los picos son de RF/ISP,
+no de colas) y consola UART del modem (unica via fiable para fijar ch11).
+
+## 23. En el celular no se podia salir de "Estado"
+
+**Sintoma (26-nov-2026):** en el telefono, al tocar cualquier otro apartado del
+menu seguia en Estado; no cambiaba ni el resaltado. En la compu si funcionaba.
+
+**Causa:** en `@media(max-width:900px)` el menu `nav` era una fila con
+`overflow-x:auto` (`styles.css:414`) y ademas conservaba el `overflow-y:auto`
+del escritorio (`styles.css:72`): contenedor deslizable en dos ejes. Los enlaces
+`<a data-v=...>` no tenian `href` (`index.html`), asi que el navegador movil no
+los trataba como elementos tappables: el toque se consumia como gesto de scroll
+y nunca disparaba el `onclick` de `app.js:33`. El panel SI funcionaba sin
+internet; el problema era exclusivamente de navegacion tactil.
+
+**Fix desplegado 26-nov-2026:**
+- `index.html`: los 7 enlaces del menu llevan `href="#v-<vista>"`; agregado un
+  atajo "Redes" que abre Sistema y enfoca `#rSsid` (el formulario de SSID/clave
+  del router nuevo estaba escondido dentro de Sistema).
+- `app.js`: el handler hace `e.preventDefault()` (el hash no recarga nada) y
+  respeta `data-focus` con `scrollIntoView` + `focus`.
+- `app.js`: si "Escanear redes" no ve redes o devuelve 503, enfoca el SSID y
+  dice explicitamente que se escriba SSID y contraseña del modem nuevo y se
+  pulse Agregar (sin uplink no se puede escanear: `redes.go:224-226`).
+- `styles.css`: en movil `flex-wrap:wrap` en vez de scroll horizontal, sin
+  `overflow-x/y`, pestañas de `min-height:44px` y `touch-action:manipulation`.
+
+**Backups:** placa `/opt/orangepi-repeter/backup-nav-movil-20261126-205717/`
+(mas `backup-deploy-20261126-205927` del propio despliegue) y
+`backups/nav-movil-20261126-205717/` en el repo.
+
+**Verificacion:** sintaxis JS OK (`node --check`), despliegue OK, servicio
+activo, archivos servidos confirmados por HTTP, y los 7 enlaces del HTML
+servido apuntan a vistas existentes con foco valido. Falta la prueba final en
+el celular del usuario (un toque por pestaña y agregar una red sin uplink).
+
+---
+
+## 24. WPS descartado definitivamente + mapa de canales junto al router
+
+**Escenario (26-nov-2026):** usuario junto al TG862A con la RT3070 en la laptop.
+`wash` ve el BSS `38:4C:90:D3:72:F0` en ch6 a **-23 dBm**, WPS 2.0, `Lck=No`.
+La RT3070 en monitor no soporta `iw scan` (-95), asi que el barrido se hizo con
+la tarjeta de la laptop (modo managed).
+
+**Mapa medido a un metro del router:** 2.4 GHz: ARRIS ch6 -25 dBm, Familia
+Pastor ch3 -75, Mega_2.4G-E4B1_EXT ch11 -78, Charly ch6 -83, Megacable ch1
+-83. INFINITUM0BB1 (el que en casa molesta a -50) **no aparece aqui**. 5 GHz:
+Mega_2.4G-E4B1_5GEXT ch36 -82 dBm. Conclusion: ch1 y ch11 estan casi libres
+desde el router; mover el ARRIS a cualquiera de los dos seria la solucion, pero
+el admin sigue cerrado (ver hallazgo 22).
+
+**Intento WPS final:** PixieDust ya habia fallado (firmware Ralink 2019 no
+vulnerable). Esta vez se corrio reaver 1.6.6 en modo normal 5 minutos sin `-K`
+ni `--dh-small`, con senal -23 dBm: **16 PIN intentados, 0 transacciones
+completadas** (18 M1, 9 M2, ningun M3-M8), 15 `WPS transaction failed` y 28
+timeouts. Sin lockout detectado. Even con senal optima el registrar del modem
+no completa el intercambio: **WPS queda descartado como via**. El unico canal
+de escape para fijar ch1/ch11 es la consola UART del modem (o cable ethernet).
+
+**Evidencia:** `backups/wps-test-20261126/wps-test.txt` y `scan5-router.txt`.
+RT3070 devuelta a modo managed al terminar.
+
+**Complemento (27-nov-2026, PIN de la etiqueta 22045102):** con el PIN real se
+hizo un enrolado WPS correcto con `wpa_supplicant 2.12` (`wps_pin <bssid>
+22045102`) sobre `wlan1` en modo managed: tras ~95 s quedo en `SCANNING`, sin
+SSID ni PSK (`get_network 0 psk` = FAIL). El registrar del TG862A no completa
+ni con el PIN valido. Ademas se probaron como clave web admin, tras el reset,
+la PSK de la etiqueta (`10D5FCD2BA68D178`) y el propio PIN: ambas dieron 200
+len=0 (el PIN dio un 500 transitorio que al repetir volvio 200). Se agotaron
+los 5 intentos/10 min: no se hacen mas logins por ahora.
+
+---
+
+## 25. Ataque web al SPA del TG862A: bypass del 403, sin credenciales
+
+**Objetivo (27-nov-2026):** obtener el admin por la interfaz web del router,
+sin tocar la consola UART ni a terceros.
+
+**Superficie enumerada (`base_95x.js`):** `login`, `logout`, `checkAccount`,
+`checkPassword`, `setPassword`, `checkMSOTakeCtrl`, `/factory/*`. El `encrypt()`
+del JS cae a texto plano (b64 sin cifrar) cuando nohay session key, y
+`/factory/getPublicKey` da 404 en todas las variantes de ruta — es decir, el
+login manda `b64(usuario:clave)` tal como se probe: el rechazo es de clave, no
+de cifrado. `setPassword` responde 401 sin sesion.
+
+**Bypass encontrado:** en `192.168.100.1`, lighttpd bloquea `POST
+/cgi-bin/adv_pwd_cgi` con 403, pero las formas no normalizadas
+`POST /cgi-bin//adv_pwd_cgi`, `POST /cgi-bin/adv_pwd_cgi/` y
+`POST /cgi-bin/%61dv_pwd_cgi` devuelven **200** y llegan a la CGI (cuerpo:
+formulario con `INVALID PASSWORD`). Es un oraculo del POTD "avanzado".
+
+**Probado sin exito:** POTD seed default de hoy y dias -2..+2; 63 seeds
+candidatas generadas con pypotd (izzi, cablevision, ARRIS, TG862A, SN, MAC,
+PSK, PIN, anios); 89+1000 candidatos de clave contra `checkPassword` (todos
+false); enumeracion de usuarios con `checkAccount` (todos vacio);
+`tech_support_cgi` con 5 variantes de ruta (404 real, no hay CGI). Sin
+credenciales y sin lockout de login (no se gastaron intentos de login).
+
+**Consecuencia:** el bypass es util como hallazgo, pero no abre la sesion; el
+POTD de TS 9.1 usa seed DES del archivo de configuracion de izzi, que no se
+filtra en status_cgi/vers_cgi/cm_state_cgi/event_cgi. La unica via fiable para
+fijar ch1/ch11 sigue siendo la UART del modem propio.
+
+---
+
+## 26. Internet lento se curaba reiniciando: watchdog de salud del uplink
+
+**Sintoma (29-nov-2026):** el usuario tenia que pulsar "Reiniciar" en la web
+cada vez que el internet se ponia lento; al volver, funcionaba bien.
+
+**Diagnostico (solo lectura):** no era RAM (498/3919 MB), temp (42 C),
+conntrack (176/65536), cake (activo) ni DHCP (renovaciones normales). El
+reinicio por web hace `systemctl restart orangepi-repeter` (`service.go:59`),
+que baja/sube el dongle y reasocia: el log del watchdog nuevo capturo `mcs=1`
+antes de una reparacion y `MCS2/5` despues, con ping al gateway de 2.7 ms.
+O sea, **la tasa RX del dongle queda degradada (MCS1) y solo se recupera con una
+reasociacion**; el reinicio tambien rehace DHCP/DNS/NAT. En nov 1 y nov 17
+ademas hubo tormentas de `netwatch` relanzando todo cada 2 min.
+
+**Fix desplegado 29-nov-2026:**
+- `conectar-wifi.sh` genera `ctrl_interface=DIR=/var/run/wpa_supplicant`;
+  `wpa_cli` ya estaba en `/usr/sbin` (no hizo falta instalar nada).
+- Nuevo `scripts/salud-uplink.sh` + `salud-uplink.service/.timer` (chequeo
+  cada 1 min): 3 lecturas malas seguidas (perdida>=20%, RTT>=150 ms, MCS<=1 o
+  tasa legacy<10 Mbps, DNS/ruta ausente); escalada dns -> `reassociate` ->
+  bajar/subir uplink (cooldown 20 min) -> reinicio del servicio (cooldown
+  30 min, max 1/hora, respeta reinicios manuales). `flock`, state en
+  `/opt/orangepi-repeter/estado/` y log estructurado en `/var/log/repetidor.log`.
+- `netwatch.sh`: 2 fallos consecutivos + cooldown de 10 min por proceso; no
+  compite con `conectar-wifi.sh`.
+
+**Backups:** `/opt/orangepi-repeter/backups/20261129-215332/` (27 MB, con
+MANIFEST.sha256) y `backups/autonomia-20261129-215355/` en el repo.
+
+**Verificacion:** sintaxis OK, socket y `wpa_cli status=COMPLETED`, timers
+activos, prueba inducida (uplink abajo) recuperada por el watchdog con el AP
+arriba, state reiniciado a `malos=0/paso=0`. Pendiente: observacion 48-72 h.
+
+---
+
+## 27. MB que entrega el repetidor: watchdog muerto, tasa inestable y panel engañoso
+
+**Sintoma (2-dic-2026):** la velocidad cambiaba "de repente" (no necesariamente
+de la noche a la mañana); reiniciando mejoraba unos minutos.
+
+**Causas encontradas:**
+1. El watchdog del hallazgo 26 llevaba muerto desde el 29-nov: `exec 9>lock` y
+   el `dhclient` que lanza heredaba el fd 9 al daemonizar, asi que `flock -n 9`
+   fallaba y salia en silencio. Ademas habia 3 `dhclient` en la misma interfaz.
+   Sin vigilancia, la tasa RX del dongle derivaba a 1-13 Mbit/s sin reparacion.
+2. El dongle AIC8800 negocia RX entre 1.0 Mbit/s legacy y MCS0-2, mientras el AP
+   5 GHz da 351/433 Mbit/s al cliente. Upstream real medido: 0.01-0.22 Mbit/s
+   (5-100 MB/h). Cake tenia 0 drops/overlimits; descartado bufferbloat.
+3. El panel mostraba como "bajada" la **tasa negociada** (`BitrateMbps` lee el
+   primer numero del `rx bitrate`), no el ancho de banda real; `mb_h` era null.
+
+**Cambios desplegados:**
+- Paso 0: `9>&-` en todos los hijos de ambos scripts, `flock` fallido se
+  loguea, y `conectar-wifi.sh` mata el `dhclient` previo antes de uno nuevo.
+  Lock recuperado y watchdog escribiendo otra vez.
+- Paso 1: `MedicionRendimiento()` con delta de `/proc/net/dev` (ventana 30 s,
+  cacheada); `real_bajada`, `real_subida` y `mb_por_hora` en `/api/status`, con
+  null si no medible; pruebas nuevas en `service_test.go`; filas "Bajada real",
+  "Subida real" y "MB/hora" en el panel.
+- Paso 3: watchdog toma 3 muestras del RX con 2 s entre ellas y usa la peor;
+  corregido el parsing (`MCS 1 40MHz` daba "MCS140").
+- Paso 2 **descartado**: el driver AIC8800 rechaza `iw set bitrates` tanto HT
+  (`ht-mcs-2.4 4`) como legacy (`legacy-2.4 11`) con `-95`; no se puede fijar
+  tasa. Queda la reparacion por `reassociate`/baje-sube del uplink.
+
+**Backups:** `/opt/orangepi-repeter/backups/20261202-181642/` (manifest),
+`backups/rendimiento-20261202-181642/` y `backups/rendimiento-final-20261202/`
+en el repo, mas los `backup-deploy-*` del despliegue.
+
+**Verificacion:** `go test ./...` y `go vet` OK, `bash -n` OK, checksums
+repo=placa en 5 archivos, locks libres, watchdog logs activos con
+`accion=reassociate`, API devolviendo valores reales. Pendiente: observacion
+larga para confirmar que el panel ya no necesita reinicio manual.
+
+---
+
+## 28. Corte subito sin internet: watchdog atrapado en cooldown
+
+**Sintoma (2-dic-2026, 20:20):** sin internet de repente. Por consola serie
+(`sudo screen /dev/ttyUSB0 115200`, login jose) se vio:
+`wlxc83a35ae2b24 DOWN`, ruta por defecto `linkdown`, ping 100% perdida, y
+`pgrep` solo con hostapd/dnsmasq (sin wpa_supplicant de subida).
+
+**Causa:** el watchdog llevaba `paso=3` y sus cooldowns eran 20 min para
+reparar el uplink y 30 min para reiniciar el servicio. El log mostraba
+`accion=esperar` cada minuto desde las 20:17 aunque la red estuviera caida:
+el ultimo uplink era de las 20:11 y el ultimo reinicio de las 19:59. Con una
+familia usando la conexion, esperar 20-30 min es inaceptable.
+
+**Reparacion inmediata:** por serie, `/opt/orangepi-repeter/scripts/conectar-wifi.sh`
+-> `OK: 192.168.0.4 ... asociado a 'ARRIS-72F2'`, ping a 8.8.8.8 0% perdida.
+
+**Fix desplegado:** `COOL_UPLINK` 1200->300 s (5 min) y `COOL_FULL` 1800->600 s
+(10 min); se reinicio el state del watchdog (`malos=0, paso=0`). Verificado:
+el watchdog volvio a contar `1/3`, `2/3` en vez de `esperar`, enlace MCS4 y
+ping 41 ms. Se mantienen 3 lecturas malas y tope de 1 reinicio completo/hora.
+
+**Backups:** `/opt/orangepi-repeter/backups/20261202-202426/` y
+`backups/cooldown-20261202-202426/` en el repo.
+
+---
+
+## 29. Cortes en cascada: dos supervisores peleando el mismo wpa_supplicant
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (ver
+`07-protocolo-serial-y-evidencias.md`).
+
+**Observación (antes):** entre 17:24 y 17:45 del 2026-12-03, `salud-uplink`
+y `netwatch` relanzaban `conectar-wifi.sh` a la vez (`accion=uplink-inmediato`
+y `netwatch: wpa ausente; relanzando`). Cada script hacia `pkill` del
+`wpa_supplicant` del otro: 120 pings → **0 recibidos, 100% pérdida**.
+
+**Hipótesis:** H5 "la competencia de supervisores causa los cortes".
+**Contraste:** se quitó la rama wpa de `netwatch.sh` (solo vigila hostapd/dnsmasq)
+y se mantuvo la ruta crítica del watchdog. Después: **300 pings transmitidos,
+300 recibidos, 0% pérdida** en 299 s, con log `enlace OK tras reparacion` a las
+18:03:09 y uplink UP. `dmesg` mostró `p2p dev addr` solo al recrear la interfaz
+(efecto del reinicio, no causa); WMM y cambio de MAC no mejoraron.
+
+**Conclusión (vigente mientras no cambie el diseño de supervisión):** un solo
+dueño del uplink (salud-uplink); `netwatch` no toca wpa. Backups en
+`backups/fix-critical-20261203-173225/` y `backups/solucion-*`.
+
+---
+
+## 30. "Se desconecta del router": la placa se conectaba a su propio AP
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07).
+
+**Observación (antes):** por serie, `iw dev wlxc83a35ae2b24 link` mostraba
+`Connected to 94:23:72:0f:22:62` (BSSID del AP de la propia Orange Pi, SSID
+`ARRIS-72F2_2`, a -19 dBm, canal 36), mientras `redes.conf` contenía una cuarta
+entrada `ARRIS-72F2_2` **sin BSSID**. El router real (`ARRIS-72F2`,
+BSSID `38:4C:90:D3:72:F0`) sí estaba anclado. Al asociarse a su propio AP la
+placa recibía IP `10.42.0.30` y no tenía salida: la web informaba
+"sin conexión al router". El `dmesg` además mostraba recreaciones P2P del
+driver (`p2p dev addr`, contador 28).
+
+**Hipótesis:** H6 "el dongle elige el AP local por ser mucho más fuerte y no
+tener BSSID que lo ancle; el keepalive P2P agrava la inestabilidad".
+**Contraste:** se eliminó la línea `ARRIS-72F2_2` de `redes.conf` (backup en
+`/opt/orangepi-repeter/backups/20261203-203646/redes.conf`) y se añadió
+`p2p_disabled=1` al config generado por `conectar-wifi.sh`. Tras reasociar:
+BSSID `38:4C:90:D3:72:F0`, IP `192.168.0.4`, y **300 pings → 300 recibidos,
+0% pérdida** en 299 s con contador P2P inmovil en 28.
+
+**Conclusión (vigente mientras no se reagregue el SSID local):** el SSID del
+propio AP nunca debe figurar como red de subida; anclar siempre el BSSID del
+router. Ver hallazgo 29 para el tema de los supervisores.
+
+---
+
+## 31. Reversión 60/30 y A/B de RF: mover la placa no mejoró
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07). Solicitud del usuario: volver a 120/60 y probar un cambio físico de RF.
+
+**Acción:** se revirtieron `COOL_CRITICO` 60→120 s y `OnUnitActiveSec` 30→60 s por serie (checksums repo=placa: `7a53c…`, `2be38…`). Backup en `backups/revert-20261204-150835/` y `/opt/orangepi-repeter/backups/20261204-150835/`.
+
+**Hipótesis H7:** "acercar la placa/dongle al router mejora la SNR y detiene las desasociaciones". **Predicción:** menos pérdida en 300 pings y mayor señal que la línea base.
+
+**Contraste A/B (evidencia en `backups/ab-rf-20261204/`):**
+- ANTES (15:29-15:35): señal -64 dBm, 300 pings → **0 recibidos, 100% pérdida**, crítico cada ~130 s.
+- DESPUÉS (15:45-15:51, tras mover y reboot): señal **-71 dBm** (peor), 300 pings → **0 recibidos, 100% pérdida**, `Not connected.`, críticos a las 15:46/15:48/15:51. dmesg P2P = 0 en ambos.
+
+**Conclusión (vigente hasta nuevo A/B):** H7 **rechazada**. El cambio físico no mejoró el enlace; el AIC8800 sigue perdiendo asociación ~50 s después de reparar. Quedan pendientes: probar otro dongle (RT3070/TP-Link) como uplink o cable ethernet. El usuario conserva los valores 120/60 que quería.
+
+---
+
+## 32. Restauración del backup elegido: era el estado actual
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07).
+
+**Observación:** el usuario pidió volver al backup `20261204-063552`. Por serie se
+compararon checksums: `salud-uplink.sh` = `7a53c233…` y `salud-uplink.timer` =
+`2be386fd…` **tanto en los archivos activos como en el backup**, es decir, ya
+estábamos en ese estado (la reversión anterior había dejado 120/60).
+
+**Contraste:** se hizo el restore explícito desde el backup (`install` + `daemon-reload`
++ `restart`), con backup previo en `backups/prerestore-20261204-160923/` y
+`/opt/orangepi-repeter/backups/20261204-160923/`. Después: checksums idénticos,
+`COOL_CRITICO=120`, `OnUnitActiveSec=60`, timer activo. Pero `iw link` sigue sin
+enlace, 10 pings → **0 recibidos, 100% pérdida** y `CRITICO … uplink-inmediato`
+a las 16:01, 16:03, 16:06, 16:08 y 16:10.
+
+**Hipótesis H8:** "restaurar el backup recupera el internet" → **rechazada**: el
+backup no cambió ningún archivo y el fallo de RF/enlace persiste. Si se quiere
+probar un estado realmente anterior, el candidato es el backup full
+`20261202-181642`, que reintroduce el bug de los dos supervisores (hallazgo 29).
+
+**Conclusión (vigente):** la configuración ya es la deseada (120/60, P2P desactivado,
+sin AP propio en `redes.conf`); el problema no está en esos archivos sino en la
+calidad del enlace 2.4 GHz del AIC8800 (hallazgos 30-31).
+
+---
+
+## 33. Rollback total al estado pre-watchdog: sí funcionó
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia.
+
+**Hipótesis H9:** "el watchdog y los cambios posteriores degradan el enlace; el
+estado anterior al watchdog funciona". **Predicción:** 300 pings sin pérdida.
+
+**Acción:** rollback full desde `/opt/orangepi-repeter/backups/20261129-215332/`
+(con backup previo en `/opt/orangepi-repeter/backups/20261204-162219-pre-rollback/`).
+Se desactivaron/borraron `salud-uplink.service/.timer`, se restauraron scripts,
+configs, webui y unidades con `rsync -a --delete`, y se reiniciaron los servicios.
+
+**Contraste:** checksums activos = backup (`a9192b58…` conectar-wifi, `4325871e…`
+netwatch, `a43a2c07…` backend). Sin `salud-uplink.*`. `redes.conf` sin el AP propio.
+**300 transmitidos, 300 recibidos, 0% pérdida en 299407 ms**, RTT avg 47 ms.
+Evidencia cruda en `backups/rollback-prewatchdog-20261204/evidencia.md`.
+
+**Conclusión (vigente mientras no se reintroduzca el watchdog o se mida lo contrario):**
+H9 **aceptada en esta medición**. Ojo: el rollback también revirtió `p2p_disabled`,
+la medición de MB reales y las mejoras del panel posteriores al 29-nov; los docs
+actuales describen un estado más nuevo que el desplegado.
+
+---
+
+## 34. Deterioro continuo y mudanza a otra subred: causas en el código activo
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07).
+Evidencia: archivos activos copiados en `backups/activos-postrollback-20261204-191206/`
+(checksums idénticos a la placa) y `dmesg` del mismo momento.
+
+**Observaciones:** el `dmesg` muestra `AICWFDBG(LOGERROR) p2p dev addr=…` en
+tiempos ~2954 s, 3012 s y 10108 s: el driver AIC8800 crea/remueve su interfaz
+P2P periódicamente y, con ella, se derriba la STA (`mcs=0`, desasociación). El
+`netwatch.sh` activo además relanzaba `conectar-wifi.sh` cuando no veía wpa,
+compitiendo con cualquier reparación. En `redes.conf` seguía `ARRIS-72F2_2` (el
+AP de la propia placa, sin BSSID), que ya causó el hallazgo 30. En
+`/etc/systemd/network/30-ap-wlan0.network` había `Address=10.42.0.1/24` fija y
+en `20-wired.network` `Address=192.168.1.50/24`, que chocarían con otra subred.
+
+**Contraste:** tras quitar `ARRIS-72F2_2` de `redes.conf`, añadir
+`p2p_disabled=1` al config generado por `conectar-wifi.sh`, quitar la rama wpa
+de `netwatch.sh` y borrar las Address fijas de los units de networkd: la placa
+reasoció al BSSID anclado `38:4C:90:D3:72:F0` en ch11 (decisión del usuario),
+`p2p_disabled=1` presente, `netwatch` sin rama wpa, y 20 pings → 20 recibidos,
+0% pérdida (RTT avg 85 ms).
+
+**Conclusión (vigente hasta nueva medición):** el deterioro venía del keepalive
+P2P del AIC8800 más la supervisión duplicada; la mudanza a otra subred quedó
+preparada al eliminar IPs fijas, pero **no se probó en otra red** (no hay segunda
+red disponible). Backup en `backups/deterioro-20261204-201118/` y
+`backups/deterioro-docs-20261204/`.
+
+---
+
+## 35. IP del AP gobernada por networkd desde modo.conf (en /run)
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07).
+
+**Observación:** con `Address=` ausente en `/etc/systemd/network/30-ap-wlan0.network`,
+la IP `10.42.0.1` la ponía `iniciar-hotspot.sh` con `ip addr add`. El journal mostró
+`wlan0: Lost carrier / Gained carrier` a las 20:03 y 20:08: un flap del driver o un
+reinicio de hostapd podía dejar la interfaz sin dirección hasta el siguiente nivel 3.
+
+**Hipótesis:** H11 "si networkd es dueño de la IP y la dirección se genera desde
+`modo.conf`, la IP sobrevive al flap y se puede mudar de subred sin editar /etc".
+
+**Contraste:** se añadió a `iniciar-hotspot.sh` la generación atómica de
+`/run/systemd/network/30-ap-wlan0.network` (RAM, mayor prioridad que `/etc`, con
+`cmp -s` para no reescribir igual), seguida de `networkctl reload` +
+`networkctl reconfigure wlan0`. Tras ejecutar: `State: routable (configured)`,
+`Address: 10.42.0.1`, `NTPSynchronized=yes`, 10/10 pings. Luego se cambió
+`modo.conf` a `ap_subnet=10.43.0`, `ap_ip=10.43.0.1`: el archivo `/run` pasó a
+`Address=10.43.0.1/24`, networkd quedó `routable (configured)` con esa IP y
+dnsmasq anunció `dhcp-range=10.43.0.10,10.43.0.254`. Se restauró `modo.conf`
+desde el backup y se reaplicó: vuelta a `10.42.0.1/24`, `routable (configured)`.
+
+**Conclusión (vigente hasta nuevo cambio):** H11 aceptada. `/etc` se deja sin
+`Address` como respaldo; `/run` gobierna y se regenera desde `modo.conf`. Backup en
+`backups/networkd-20261204-204119/`.
+
+---
+
+## 36. Panel: capacidad en 0 y Mbit/s mal interpretados
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (docs/07).
+
+**Observación:** `/api/status` devolvía `clientes: []` y `capacidad.clientes: 0` con equipos conectados. `iw dev wlan0 station dump` estaba vacío (driver Unisoc), pero `hostapd_cli -i wlan0 all_sta` mostraba `aa:ef:3f:58:ce:c6` y dnsmasq tenía 2 leases. El código `Estaciones()` usaba solo `iw` (`service.go:235`) y `APCalidad()` fijaba `"clientes": 0` (`:831`). La cifra grande de "Velocidad" venía de `rx_bitrate` del uplink (tasa negociada del enlace WiFi al router: 13/20/26/39/58.5 Mbit/s), no del internet real.
+
+**Contraste:** se añadió `ParseHostapdSta()` con regex de línea completa (evita contar las líneas `dot11RSNAStatsSTAAddress=...`), `Estaciones()` usa hostapd_cli con `iw` de respaldo, `capacidad.clientes = conec` conservando la guarda `conec > 0` (0 clientes → `por_usuario_mbps: null`, nunca +Inf/NaN), ticker de 30 s para `IniciarMedicionRendimiento()` en `main.go`, y el frontend rotula "Tasa negociada" y "Bajada real (medida)", con lista de equipos en Capacidad. Evidencia tras desplegar: `clientes: 2` (MACs `c8:94:02:32:5f:a7` laptop y `aa:ef:3f:58:ce:c6`), `capacidad.clientes: 2`, `por_usuario_mbps: 9.75`, `real_bajada: 0.0082 Mbit/s` sin abrir el panel. Tests nuevos y `go test ./...` OK. Backup en `backups/panel-clientes-20261205-125417/`.
+
+**Conclusión (vigente):** la tasa negociada no es el internet entregado; el panel ahora distingue negociada vs medida y cuenta clientes por hostapd_cli. `hostapd_cli` funciona porque `orangepi-webui.service` corre como root y el socket `/var/run/hostapd/wlan0` es `root:root 770`.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
 placa inalcanzable sin red raíz, resuelta con el arranque por niveles (`17`).
+En una pasada posterior: los dos parches del driver DKMS del dongle Steren
+(`18`). Hallazgo de la auditoría del 2026-10-22, resuelto y desplegado el
+23-oct-2026: el backend y la web usaban la interfaz antigua del uplink (`19`).
+Pasada del 1-nov-2026: internet lento = power save de firmware del dongle +
+colas sin AQM, mas dos lineas de hostapd que rompian el AP (`20`).
+Pasada del 23-nov-2026: uplink por cable `end0` habilitado en el script y el
+backend (`21`).
+Pasada del 26-nov-2026: latencia fluvial diagnosticada como RF + ISP, no
+desgaste; reset del modem mejoro el tramo ISP (`22`).
+Pasada del 26-nov-2026: navegacion del panel arreglada para celular y atajo
+directo al formulario de redes (`23`).
+Pasada del 26-nov-2026: WPS descartado con prueba final y mapa junto al
+router; ch1/ch11 libres solo son alcanzables por UART (`24`).
+Pasada del 27-nov-2026: ataque web: bypass del 403 en adv_pwd_cgi pero sin
+credenciales; la UART del modem sigue siendo la unica via (`25`).
+Pasada del 29-nov-2026: watchdog de salud del uplink y netwatch con
+histeresis, para no depender del reinicio manual (`26`).
+Pasada del 2-dic-2026: watchdog resucitado, medicion de MB reales y tasa
+inestable del dongle documentada (`27`).
+Pasada del 2-dic-2026: cooldowns del watchdog bajados a 5/10 min tras un
+corte reparado por consola serie (`28`).
+Pasada del 3-dic-2026: cortes en cascada resueltos al dar el uplink a un solo
+supervisor; 300/300 pings sin pérdida (`29`).
+Pasada del 3-dic-2026: "desconectado del router" resuelto al quitar el AP propio
+de redes.conf y desactivar P2P; 300/300 pings y sin recreaciones P2P (`30`).
+Pasada del 4-dic-2026: revertido 60/30 a 120/60; A/B de RF sin mejoría (100%
+de pérdida antes y después) (`31`).
+Pasada del 4-dic-2026: restore del backup elegido resultó no-op (ya era el estado
+actual); persiste el fallo de enlace (`32`).
+Pasada del 4-dic-2026: rollback full al estado pre-watchdog: 300/300 pings sin
+pérdida (`33`).
+Pasada del 4-dic-2026: P2P desactivado, netwatch sin wpa y sin IPs fijas de red;\nch11 elegido por el usuario (`34`).
+Pasada del 4-dic-2026: IP del AP generada en /run desde modo.conf; A/B de subred\n10.42→10.43→10.42 con networkd routable (`35`).\nPasada del 5-dic-2026: clientes reales por hostapd_cli y velocidad negociada vs\nmedida diferenciada en el panel (`36`).

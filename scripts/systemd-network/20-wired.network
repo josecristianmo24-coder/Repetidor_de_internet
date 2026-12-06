@@ -1,0 +1,21 @@
+# Config original de Armbian para end0 (NIC cableada) con un cambio:
+# [Link] RequiredForOnline=no (agregado 2026-10-22) para que end0 sin cable
+# no hunda el estado global ONLINE_STATE de networkd y deje sin sincronizar
+# a systemd-timesyncd. Ver docs/05, hallazgo 6.
+# Instalacion en la placa:
+#   sudo cp scripts/systemd-network/20-wired.network /etc/systemd/network/
+#   sudo systemctl restart systemd-networkd
+#
+# Nota: en /etc/netplan/ hay un yaml de Armbian (match e*, dhcp4) que NO esta
+# renderizado (no hay /run/systemd/generator/*.network); si alguna vez se
+# corre `netplan apply`, ese render sobrescribe este archivo por nombre.
+[Match]
+Name=end0
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+# Sin IP fija: end0 puede conectarse a cualquier red. conectar-wifi.sh
+# limpia la interfaz y pide IP por DHCP al router que haya (hallazgo 21).
+DHCP=no

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"repetidor/internal/config"
 	"repetidor/internal/service"
 )
 
@@ -120,10 +121,10 @@ func ValidaRed(ssid, clave, bssid string) string {
 }
 
 func GetRedes(w http.ResponseWriter, r *http.Request) {
-	activa := service.RunOK("iw dev wlx000c43af05e7 link 2>/dev/null | grep -q '^Connected to'", 8)
+	activa := service.RunOK("iw dev "+config.IfSubida()+" link 2>/dev/null | grep -q '^Connected to'", 8)
 	ssidActivo := ""
 	if activa {
-		ssidActivo = strings.TrimSpace(service.Run("iw dev wlx000c43af05e7 link 2>/dev/null | awk -F': ' '/SSID:/{print $2}'", 8))
+		ssidActivo = strings.TrimSpace(service.Run("iw dev "+config.IfSubida()+" link 2>/dev/null | awk -F': ' '/SSID:/{print $2}'", 8))
 	}
 	rs := LeerRedes()
 	l := make([]map[string]any, 0, len(rs))
@@ -185,13 +186,12 @@ func PostRedes(w http.ResponseWriter, r *http.Request) {
 		"accion": accion,
 		"ssid":   in.SSID,
 		"indice": existente,
-		"nota": "Se reintenta la asociacion con el router. La salida a Internet se corta " +
-			"unos segundos y vuelve sola; la red del punto de acceso no se cae.",
+		"nota": "Se reintenta la asociacion con el router. La subida se corta " +
+			"unos segundos y vuelve sola; el AP tambien se reinicia y tarda " +
+			"15-30 segundos en volver.",
 	})
 
-	go func() {
-		service.Run("systemctl restart orangepi-repeter", 180)
-	}()
+	service.ReiniciarRepeter()
 }
 
 func DelRedes(w http.ResponseWriter, r *http.Request) {
@@ -213,16 +213,15 @@ func DelRedes(w http.ResponseWriter, r *http.Request) {
 	}
 	JsonResp(w, map[string]any{
 		"status": "aplicando", "accion": "eliminada", "ssid": ssid,
-		"nota": "Se reintenta la asociacion con el router. La salida a Internet se corta " +
-			"unos segundos y vuelve sola; la red del punto de acceso no se cae.",
+		"nota": "Se reintenta la asociacion con el router. La subida se corta " +
+			"unos segundos y vuelve sola; el AP tambien se reinicia y tarda " +
+			"15-30 segundos en volver.",
 	})
-	go func() {
-		service.Run("systemctl restart orangepi-repeter", 180)
-	}()
+	service.ReiniciarRepeter()
 }
 
 func GetEscanea(w http.ResponseWriter, r *http.Request) {
-	sal := service.Run("iw dev wlx000c43af05e7 scan 2>/dev/null | grep -E '^BSS|^\\s+(SSID|signal|freq:)'", 20)
+	sal := service.Run("iw dev "+config.IfSubida()+" scan 2>/dev/null | grep -E '^BSS|^\\s+(SSID|signal|freq:)'", 20)
 	if strings.TrimSpace(sal) == "" {
 		ErrorResponse(w, "no se pudo escanear. Puede que la placa este reasociando en este momento, o que la interfaz este ocupada. Vuelva a intentarlo en unos segundos o escriba el nombre a mano.", 503)
 		return
@@ -289,5 +288,5 @@ func GetEscanea(w http.ResponseWriter, r *http.Request) {
 }
 
 func BssidActual() string {
-	return strings.ToLower(strings.TrimSpace(service.Run("iw dev wlx000c43af05e7 link 2>/dev/null | awk '/BSSID:/{print $2}'", 8)))
+	return strings.ToLower(strings.TrimSpace(service.Run("iw dev "+config.IfSubida()+" link 2>/dev/null | awk '/BSSID:/{print $2}'", 8)))
 }

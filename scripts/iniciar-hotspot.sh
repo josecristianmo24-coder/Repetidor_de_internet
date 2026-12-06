@@ -23,7 +23,6 @@
 # anterior es parte del trabajo, asi que cambiar de modo nunca deja restos.
 
 AP_IF="wlan0"
-UPLINK_IF="wlx000c43af05e7"
 BR_IF="br0"
 DIR="/opt/orangepi-repeter"
 CONF="$DIR/configs"
@@ -34,8 +33,42 @@ log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
 aviso() { log "AVISO: $*"; }
 die() { log "ERROR: $*"; exit 1; }
 
-[ -f "$MODOCFG" ] || { aviso "falta $MODOCFG; sigo con defaults (modo configuracion)"; }
-[ -f "$MODOCFG" ] && . "$MODOCFG"
+# Lee una clave de un key=value sin sourcear el archivo: modo.conf puede
+# contener valores con metacaracteres y sourcearlo los ejecutaria como root
+# (A1). Solo se extraen las claves conocidas.
+kv() { sed -n "s/^[[:space:]]*$2=\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*$/\1/p" "$1" 2>/dev/null | head -n1; }
+es_wlx() { [[ "$1" =~ ^wlx[0-9a-fA-F]{12}$ ]]; }
+
+if [ -f "$MODOCFG" ]; then
+  modo="$(kv "$MODOCFG" modo)"
+  banda="$(kv "$MODOCFG" banda)"
+  ap_ssid_indep="$(kv "$MODOCFG" ap_ssid_indep)"
+  ap_pass_indep="$(kv "$MODOCFG" ap_pass_indep)"
+  ap_subnet="$(kv "$MODOCFG" ap_subnet)"
+  ap_rango_ini="$(kv "$MODOCFG" ap_rango_ini)"
+  ap_rango_fin="$(kv "$MODOCFG" ap_rango_fin)"
+  ap_ip="$(kv "$MODOCFG" ap_ip)"
+  ap_lease="$(kv "$MODOCFG" ap_lease)"
+  uplink_if="$(kv "$MODOCFG" uplink_if)"
+else
+  aviso "falta $MODOCFG; sigo con defaults (modo configuracion)"
+fi
+
+# Interfaz de subida: uplink_if en modo.conf lo fija (solo si el nombre es
+# valido, M1); si no, auto-detecta (dongle Steren primero, luego el RT3070).
+# Sin ninguna, queda el default RT3070: el chequeo de subida de mas abajo
+# falla y el AP sigue en modo configuracion sin NAT. Ver docs/05, hallazgo 18.
+if ! es_wlx "${uplink_if:-}"; then
+  [ -n "${uplink_if:-}" ] && aviso "uplink_if '$uplink_if' no es un dongle wlx valido; auto-detecto."
+  uplink_if=""
+fi
+if [ -z "${uplink_if:-}" ]; then
+  for cand in wlxc83a35ae2b24 wlx000c43af05e7; do
+    ip link show "$cand" >/dev/null 2>&1 && { uplink_if="$cand"; break; }
+  done
+fi
+: "${uplink_if:=wlx000c43af05e7}"
+UPLINK_IF="$uplink_if"
 
 : "${modo:=mismo_ssid}"
 : "${banda:=5g}"
@@ -46,6 +79,27 @@ die() { log "ERROR: $*"; exit 1; }
 : "${ap_rango_fin:=254}"
 : "${ap_ip:=10.42.0.1}"
 : "${ap_lease:=12h}"
+
+NETRUN="/run/systemd/network/30-ap-wlan0.network"
+mkdir -p /run/systemd/network
+TMPNET="$NETRUN.tmp"
+{
+  echo "[Match]"
+  echo "Name=$AP_IF"
+  echo
+  echo "[Network]"
+  echo "Address=$ap_ip/24"
+  echo "DHCP=no"
+  echo "ConfigureWithoutCarrier=yes"
+} > "$TMPNET"
+chmod 0644 "$TMPNET"
+if ! cmp -s "$TMPNET" "$NETRUN"; then
+  mv "$TMPNET" "$NETRUN"
+  networkctl reload 2>/dev/null
+  networkctl reconfigure "$AP_IF" 2>/dev/null
+else
+  rm -f "$TMPNET"
+fi
 
 case "$modo" in
   mismo_ssid|ssid_indep) ;;
@@ -86,6 +140,11 @@ esac
 [ ${#AP_PASS} -ge 8 ] || die "la clave del AP tiene menos de 8 caracteres"
 
 if [ "$banda" = "5g" ]; then
+  # Solo ieee80211ac. NO agregar vht_oper_chwidth=1 ni country_code: con el
+  # driver Unisoc (reporta canales fantasma 0/2/6... en la lista) hostapd cae
+  # en "DFS chan_idx seems wrong" / COUNTRY_UPDATE y la inicializacion falla.
+  # El AP igual negocia 80 MHz sin esas lineas (medido en clientes reales).
+  # Ver docs/05, hallazgo 20.
   HW_MODE="a"; CHANNEL="36"; EXTRA="ieee80211ac=1"
 else
   HW_MODE="g"; CHANNEL="11"; EXTRA=""
@@ -126,16 +185,23 @@ done < <(iptables -L FORWARD -n --line-numbers | grep -E "$AP_IF|$UPLINK_IF" | a
 
 # --------------------------------------------------------------- hostapd.conf
 # Se genera siempre desde el modo, para que hostapd.conf nunca quede
-# desincronizado de modo.conf.
+# desincronizado de modo.conf. A3: umask 077 + chmod 600: el archivo lleva la
+# wpa_passphrase del AP.
+( umask 077
 {
   echo "interface=$AP_IF"
   echo "driver=nl80211"
   echo "ssid=$AP_SSID"
   echo "hw_mode=$HW_MODE"
   echo "channel=$CHANNEL"
+  # Ojo: NO poner country_code=MX aqui. En el driver Unisoc de wlan0 hostapd
+  # se queda en COUNTRY_UPDATE y la inicializacion falla (AP nunca sube).
+  # El regdomain MX igual queda fijado por "iw reg set MX" del nivel 2.
   [ -n "$EXTRA" ] && echo "$EXTRA"
   echo "wmm_enabled=1"
   echo "ieee80211n=1"
+  # Permite hostapd_cli para monitorear el AP en vivo.
+  echo "ctrl_interface=/var/run/hostapd"
   echo "macaddr_acl=0"
   echo "auth_algs=1"
   echo "ignore_broadcast_ssid=0"
@@ -143,7 +209,8 @@ done < <(iptables -L FORWARD -n --line-numbers | grep -E "$AP_IF|$UPLINK_IF" | a
   echo "wpa_passphrase=$AP_PASS"
   echo "wpa_key_mgmt=WPA-PSK"
   echo "rsn_pairwise=CCMP"
-} > "$CONF/hostapd.conf"
+} > "$CONF/hostapd.conf" )
+chmod 600 "$CONF/hostapd.conf" 2>/dev/null
 log "hostapd.conf generado ($HW_MODE canal $CHANNEL)"
 
 # El AP lleva IP propia en los dos modos con NAT.
@@ -156,6 +223,8 @@ pgrep -f "hostapd .*$CONF/hostapd.conf" >/dev/null || die "hostapd no arranco (v
 log "hostapd OK en $AP_IF"
 
 ip link set "$AP_IF" up
+# M7: clientes del AP con power_save suman latencia al trafico repetido.
+sudo iw dev "$AP_IF" set power_save off 2>/dev/null
 
 # dnsmasq hace las dos cosas: DHCP y resolutor.
 #

@@ -9,6 +9,14 @@ adaptar el panel del taller (`taller-web/`) a producción.
 
 ---
 
+> Convención de evidencia y regla de gestión "solo serie, no WiFi del AP": ver `docs/07-protocolo-serial-y-evidencias.md`.
+
+> El uplink lo gestiona solo `salud-uplink.sh`; `netwatch` no relanza wpa (hallazgo 29). [E: 300/300 pings, 0% pérdida, 2026-12-03 18:03 | vigente mientras no cambie la supervisión]
+
+> `redes.conf` no debe contener el SSID del AP propio: el dongle lo elegiría por señal y se "desconectaría del router" (hallazgo 30). [E: 2026-12-03 20:53 | vigente]
+
+> Cooldowns del watchdog: 120 s crítico / 60 s de chequeo (revertidos el 2026-12-04). [E: checksums `7a53c…`/`2be38…`, serie | vigente hasta nuevo cambio]
+
 ## 1. Estructura en la placa
 
 | Ruta en la placa | Qué es |
@@ -37,6 +45,11 @@ los archivos (con `rsync`) y reinicia el servicio.
 ```bash
 export SSHPASS='tu clave de ssh'      # si no la tenés en el entorno
 cd "/home/josecri-24/repetidor de internet"
+
+# antes de desplegar, si se tocó el frontend o el backend:
+node taller-web/verificar.mjs                     # 81 comprobaciones contra el mock
+(cd web/backend && go vet ./... && go test ./...)  # backend
+
 ./web/desplegar.sh                    # compila en la lap (arm64) y sube todo
 ./web/desplegar.sh solo               # sube sin recompilar (usa backend/repeter ya compilado)
 ./web/desplegar.sh placa              # compila EN la placa con su propio Go
@@ -53,25 +66,25 @@ Qué hace, en orden:
    `frontend/repeter`, y corre `systemctl restart orangepi-webui`.
 
 Requisitos: `go` (salvo en modo `solo`), `rsync` y `sshpass`. La IP de la placa
-está en `HOST` dentro del script (hoy `jose@192.168.0.8`, DHCP — si cambia,
-sobreescribir con `HOST=jose@<ip-nueva> ./web/desplegar.sh`). Editar siempre en
-el repo, **nunca directo en la placa**.
+está en `HOST` dentro del script; el valor por defecto del script
+(`jose@192.168.0.8`) puede estar desactualizado porque la IP es DHCP [E: `ip -br addr` por serie, 2026-12-03 17:06 → `192.168.0.4` | vigente hasta próximo DHCP]: verificar y sobreescribir con `HOST=jose@<ip-nueva> ./web/desplegar.sh`. Editar siempre en el repo, **nunca directo en la placa**.
 
 ---
 
 ## 3. Probar sin desplegar
 
-El mock corre en la laptop y sirve el mismo `index.html` con datos inventados:
+El mock corre en la laptop, sirve `web/frontend/` (el mismo frontend que va a
+la placa) y responde la API con datos inventados:
 
 ```bash
-cd "/home/josecri-24/repetidor de internet/taller-web"
-node servidor.mjs
-# http://10.42.0.20:8090   ·   login: password "josecri.24"
+node taller-web/servidor.mjs
+# http://localhost:8090   ·   login: password "josecri.24"
 ```
 
-El escenario se elige con `?esc=degradado|sin-subida|sin-dns|ap-caido|reloj`,
+El escenario se elige con `?esc=degradado|sin-subida|sin-dns|ap-caido|sin-servicio|reloj`,
 que es como se prueba cada estado sin tener que romper la red de verdad. Es lo
-único que sirve para tocar la UI: **no subas `taller-web/` a la placa.**
+único que sirve para tocar la UI: **no subas `taller-web/` a la placa** (no hay
+nada que subir: solo están el mock y sus pruebas).
 
 ---
 
@@ -102,7 +115,7 @@ procedencia, no como trabajo pendiente:
 | `velocidad.jitter_ms` | ms | misma micro-muestra de pings que `salud.latencia_ms` |
 | `velocidad.negociada` | texto | `iw dev $ifSubida link` |
 | `estabilidad.rssi` | dBm | `uplink.senal` |
-| `estabilidad.snr` | dB | **No se mide**: queda en `null` |
+| `estabilidad.snr` | dB | **No se mide**: queda en `null`; por eso la tarjeta de Estabilidad usa el RSSI como cifra grande y el SNR va como fila «No medible» |
 | `estabilidad.jitter_ms` | ms | misma muestra que arriba |
 | `estabilidad.perdida_pct` | % | porcentaje de loss de la misma muestra de pings |
 | `capacidad.clientes` | n | `len(clientes)` |
@@ -118,16 +131,16 @@ en realidad no se pudo medir. Por eso `consumo` y `snr` salen vacíos a propósi
 
 Es lo que hace que la web sirva de algo cuando algo no anda. El caso real: la
 placa se avería, la laptop está en la red del router, y **sin uplink la placa no
-tiene la IP del uplink** — esa dirección se la asigna el router por DHCP (hoy
-`192.168.0.8`, antes `192.168.0.19`). La única red
+tiene la IP del uplink** — esa dirección se la asigna el router por DHCP [E: `ip -br addr` por serie, 2026-12-03 17:06 → `192.168.0.4` | vigente hasta próximo DHCP]; históricas `.8`, `.19`, `.20`. La única red
 desde la que se sigue viendo la web es la del punto de acceso, así que el panel
 tiene que decir por dónde entrar antes de explicar nada más.
 
 - `direcciones[]`: direcciones por las que el servidor responde **en este
-  instante**. Sin uplink solo aparece la del AP (`10.42.0.1`); associates al
-  router, aparecen las dos.
+  instante**. Sin uplink solo aparece la del AP (`10.42.0.1`); con la placa
+  asociada al router, aparecen las dos.
 - `motivo`: un solo valor, el del primer caso que se cumple, en orden
-  `ap_caido` → `sin_asociacion` → `sin_internet` → `sin_dns` → `ok`. El orden
+  `ap_caido` → `sin_asociacion` → `sin_internet` → `servicio_detenido` →
+  `sin_dns` → `ok`. El orden
   importa: si no hay salida a Internet, da igual que el DNS también falle.
 - `pasos[]`: de lo más barato a lo que requiere desmontar.
 
@@ -163,24 +176,29 @@ sabe cuánto pasó, no qué era.
 
 Consecuencia para la UI: si `consumo.actividad` no se puede llenar con verdad,
 conviene sacar esa lista de la tarjeta y dejar solo el total, el por equipo y
-la tasa. Mejor una tarjeta con tres números certaines que cuatro con uno
+la tasa. Mejor una tarjeta con tres números ciertos que cuatro con uno
 inventado.
+
+> [E: revisión directa del texto 2026-12-03 | D-038 cerrada: ya no aparece "certaines" ni la frase fusionada]
 
 ### Reglas para adaptar el HTML
 
 - **No romper los `id`.** El JS se apoya en ellos por nombre; si cambia uno, se
-  rompe en silencio. El chequeo de `taller-web/` (`/tmp/opencode/tf2.mjs`) es
-  lo que detecta eso: recorre el JS, saca cada `id` que pide y verifica que
-  exista en el marcado.
+  rompe en silencio. `node taller-web/verificar.mjs` es lo que detecta eso:
+  importa los módulos contra un DOM simulado y falla si el JS pide un `id` que
+  no está en el marcado; además recorre el flujo completo (login, pintado,
+  navegación, consola y redes) contra el mock.
 - **`ap_calidad` ausente no debe romper la página.** Conviene que
-  `pintaApCalidad` trate `d.ap_calidad` como opcional (hoy ya usa `q && q.consumo`
+  `pintaApCalidad` trate `d.ap_calidad` como opcional (ya usa `q && q.consumo` según revisión 2026-12-03
   en cada campo, así que aguanta, pero conviene una prueba explícita).
 - **Todo comando nuevo va en la lista blanca** de `/api/comandos`, nunca texto
   libre. Un contador de bytes que se corre cada 5 s no es motivo para abrir un
   endpoint que acepte cadenas.
-- **`/api/status` tarda ~0.7 s** y ahora haría además los pings de jitter. Si eso
-  lo sube mucho, el jitter y el consumo de Better Place el consumo en su propio
-  endpoint, para que el tablero no espere por el dato que menos urge.
+- **`/api/status` tarda ~1.4 s** (medido el 23-oct-2026 tras el fix del
+  [hallazgo 19](docs/05-hallazgos-y-problemas.md); antes de corregir la
+  interfaz de subida llegaba a ~18 s). Si eso sube mucho, mover los pings de
+  jitter y el consumo a endpoints propios, para que el tablero no espere por
+  el dato que menos urge.
 
 ---
 
@@ -194,13 +212,15 @@ systemctl is-active orangepi-webui
 journalctl -u orangepi-webui -n 40 --no-pager
 
 # API, con sesión (IP del uplink: la asigna DHCP; ver al inicio)
-IP=192.168.0.8
+IP=<ip-uplink>   # última medición 192.168.0.4 (2026-12-03, serie)
 curl -i -c /tmp/ck.txt -X POST http://$IP:8080/api/login \
   -H 'Content-Type: application/json' -d '{"password":"tu clave"}'
 curl -b /tmp/ck.txt http://$IP:8080/api/status | head -c 400
 ```
 
-En la placa, `salud.web` debería quedar `ok` y la web abrir en
+En la placa, `salud.web` debería quedar `ok` y `salud.servicio` `active` (si
+no, el panel de arriba ya no dice «Todo correcto»: pasa a
+`servicio_detenido` con sus pasos). La web abre en
 `http://<ip-uplink>:8080`, o en `http://10.42.0.1:8080` desde el AP cuando no
 hay subida.
 
@@ -225,7 +245,7 @@ Validación (replicada en el mock para no ensayar casos que la placa rechaza):
 
 El archivo `redes.conf` queda en `600` (contiene claves en claro). Antes de escribir se deja `redes.conf.bak-<sello>` y se conservan los 5 más recientes. La escritura es atómica (`.tmp` + `rename`).
 
-**Al guardar o borrar:** se reinicia `orangepi-repeter` en segundo plano y se responde `{"status":"aplicando"}`. El frontend sondea `/api/status`. La reasociación toca solo la interfaz de subida y su `wpa_supplicant`; **el AP y la web no se caen**.
+**Al guardar o borrar:** se reinicia `orangepi-repeter` en segundo plano y se responde `{"status":"aplicando"}`. El frontend sondea `/api/status`. El reinicio reasocia el uplink con `wpa_supplicant` y además vuelve a lanzar `hostapd`/`dnsmasq` (`iniciar-hotspot.sh` los mata antes de relanzarlos): **el AP se cae 15–30 segundos; la web (que es otro servicio) no se cae**.
 
 ### Comprobar que la web es la primera puerta
 
@@ -251,14 +271,16 @@ Para probar el caso sin uplink de verdad (asociación caída) hay que reiniciar 
 servicio del repetidor **desde el cable serie**: cortar la wifi de la placa por
 SSH deja sin red la sesión que la está cortando, que es el mismo problema que se
 quiere diagnosticar. Con `/dev/ttyUSB0` presente se puede, y una vez adentro
-`iw dev wlx000c43af05e7 link` debería salir `Not connected` mientras la web
-sigue respondiendo en `10.42.0.1:8080` con `diagnostico.motivo = sin_asociacion`.
+`iw dev wlxc83a35ae2b24 link` debería decir `Connected to ...` mientras la web
+sigue respondiendo en `10.42.0.1:8080`. Con el fix del
+[hallazgo 19](docs/05-hallazgos-y-problemas.md#19-el-backend-web-sigue-hablando-con-la-interfaz-antigua-del-uplink)
+(desplegado el 23-oct-2026) la web informa bien: si la asociación cae de
+verdad, `diagnostico.motivo` pasa a `sin_asociacion`.
 
-Para probar desde un cliente real, cambiar de modo reinicia la red 15–30 s, y
-si la placa no vuelve a estar sana en ~2 min el backend hace rollback solo. Ese
-rollback es la red de seguridad: si una versión nueva rompe el arranque, la
-placa se recovers sola y el problema queda reducido a "el binario anterior
-funcionaba".
+Para probar desde un cliente real, cambiar de modo reinicia el servicio de red
+15–30 s (se caen subida y AP, la web sigue arriba). **No hay rollback
+automático**: lo que protege son los respaldos manuales de `desplegar.sh`
+(ver §6).
 
 ---
 
@@ -295,9 +317,11 @@ emergencia. Ver `docs/00-mapa-de-navegacion.md`.
   hace de la versión que ya tenés (incluido el edit).
 - **No exponer `:8080` fuera de la LAN.** La red del AP es HTTP y abierta a
   quien se conecte, y la cookie no lleva `Secure` a propósito.
-- **No agregar modo puente.** No existe a propósito: ninguno de los tres drivers
-  de la placa deja crear un bridge L2, y simularlo sería un señuelo que corta la
-  red de quien se conecte. Ver `docs/05-hallazgos-y-problemas.md`.
+- **No agregar modo puente.** No existe a propósito: el WiFi interno (Unisoc)
+  y el RT3070 rechazan crear un bridge L2 (`Device does not allow enslaving
+  to a bridge.`); el AIC8800D80 nunca se probó en bridge, y simularlo sería
+  un señuelo que corta la red de quien se conecte. Ver
+  `docs/05-hallazgos-y-problemas.md`.
 - **No romper la cadena de arranque por niveles.** El AP y la web tienen que
   salir siempre, haya o no red raíz. Un cambio en el backend que dependa de la
   subida rompe la red de configuración y deja la placa inalcanzable.

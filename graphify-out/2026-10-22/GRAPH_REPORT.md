@@ -1,0 +1,250 @@
+# Graph Report - repetidor de internet  (2026-10-22)
+
+## Corpus Check
+- 48 files · ~62,973 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 5 file(s) not represented in the graph (top: .network 2, (none) 1, .rules 1)
+
+## Summary
+- 575 nodes · 1013 edges · 57 communities (27 shown, 30 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 61 edges (avg confidence: 0.83)
+- Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `6575d704`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
+
+## Community Hubs (Navigation)
+- Sesiones y Auth del Backend
+- Frontend JS: API y App
+- Puente Serie TTL (opi)
+- Docs: Mapa, Placa y Comandos
+- Backend: service.go y Tests
+- Mock servidor.mjs
+- Banco de pruebas verificar.mjs
+- Modelos de Datos del Backend
+- Hallazgos y Scripts N2-N4
+- Dial SVG (dial.js)
+- Reglas del Frontend y Mockup
+- Docs: Diagnostico y Radios
+- Mockup y Vistas UI
+- API: Seguridad y Motivos
+- Gestion de Redes WiFi
+- Despliegue y Backend Go
+- Script conectar-wifi.sh
+- Script iniciar-hotspot.sh
+- Discrepancias
+- Archivos de Configuracion
+- Modos y Banda
+- Regla Graphify y Skills
+- Limite: Sin Puente L2
+- Limite: Sin Roaming
+- Script opi.sh
+- Docs del Mock
+- Salud del Reloj
+- Consola de Solo Lectura
+- Favicon WiFi
+- Acceso a la Placa
+- Gestores de Red
+- Herramientas de Red
+- Marcado H616 vs H618
+- PATH del Sistema
+- Sistema Armbian
+- Banda y Canal del AP
+- Direcciones IP del Sistema
+- Hallazgo 5: band=5
+- Hallazgo 2: bssid sin comillas
+- Hallazgo 4: Type=oneshot
+- Hallazgo 6b: Dominio Regulatorio
+- Hallazgos Serie y opi.sh
+- Actualizacion del Sistema con apt
+- Concepto Repetidor
+- Acento de Marca WCAG
+- Bugs de Zona Muerta
+- Deuda Resuelta
+- Registro Formal de Interfaz
+- Endpoints Logs y Hardware
+- POST Reiniciar
+- Frontend sin Build
+- Evidencias
+- Tareas de la IA A
+- Mandato compartido — Auditoría documental de la Orange Pi Zero 3
+- Informe final de la auditoría
+- Inventario de la auditoría
+- auth
+
+## God Nodes (most connected - your core abstractions)
+1. `Discrepancias` - 27 edges
+2. `Evidencias` - 25 edges
+3. `Run()` - 23 edges
+4. `JsonResp()` - 18 edges
+5. `Estado()` - 15 edges
+6. `api()` - 15 edges
+7. `estado()` - 13 edges
+8. `PostLogin()` - 10 edges
+9. `ErrorResponse()` - 10 edges
+10. `Diagnostico()` - 10 edges
+
+## Surprising Connections (you probably didn't know these)
+- `Área 3 — Código y scripts del repo (verificación de consistencia, no reescritura)` --references--> `IfSubida()`  [INFERRED]
+  docs/auditoria-2026-10/inventario.md → web/backend/internal/config/config.go
+- `D-012 · "33 comandos" correctos en el repo, dos rotos en el dispositivo · ABIERTA` --references--> `IfSubida()`  [INFERRED]
+  docs/auditoria-2026-10/discrepancias.md → web/backend/internal/config/config.go
+- `Pestañas del mockup (Estado, Red, Clientes, Diagnósticos)` --semantically_similar_to--> `Vistas del frontend (Estado, AP, Modo, Sistema, Registro, Consola)`  [INFERRED] [semantically similar]
+  orange_pi_zero_3_repeater_dashboard.html → web/frontend/index.html
+- `Datos inventados del mockup` --rationale_for--> `Reglas para modificar el frontend`  [INFERRED]
+  orange_pi_zero_3_repeater_dashboard.html → web/README.md
+- `Dependencias CDN del mockup` --rationale_for--> `Reglas para modificar el frontend`  [INFERRED]
+  orange_pi_zero_3_repeater_dashboard.html → web/README.md
+
+## Import Cycles
+- None detected.
+
+## Hyperedges (group relationships)
+- **Arranque por niveles N2–N4** — docs_04_repetidor_script_conectar_wifi, docs_04_repetidor_script_iniciar_hotspot, docs_04_repetidor_servicio_webui, docs_04_repetidor_arranque_por_niveles [EXTRACTED 1.00]
+- **Arranque por Niveles N1–N4** — readme_arranque_por_niveles_concept, readme_orangepi_repeter_service_concept, readme_orangepi_webui_service_concept, readme_uplink_concept, readme_ap_concept [EXTRACTED 1.00]
+- **Cadena del Puente Serie** — docs_02_opi_serial_concept, docs_02_opi_ctl_concept, opi_expect, docs_02_opi_sh_concept, docs_02_fifo_arquitectura_concept [EXTRACTED 1.00]
+- **Contrato de /api/status** — web_backend_readme_api_endpoint_status, web_backend_readme_api_ap_calidad, web_backend_readme_api_reloj_estado, web_backend_readme_api_diagnostico, web_frontend_index_panel_estado [EXTRACTED 1.00]
+- **diagnostico: la web como puerta de entrada** — web_backend_readme_api_diagnostico, taller_web_readme_diagnostico_motivos, web_frontend_index_panel_recuperacion, web_frontend_index_vista_login [EXTRACTED 1.00]
+- **Gestión de redes del router** — web_backend_readme_api_endpoint_redes, web_frontend_index_redes_router_ui, taller_web_readme_redes_api_alta_baja [EXTRACTED 1.00]
+- **Regla del dato no medible en frontend y backend** — taller_web_readme_regla_dato_no_medible, web_backend_readme_api_ap_calidad, web_backend_readme_api_reloj_estado, web_readme_reglas_frontend [EXTRACTED 1.00]
+- **Conjunto de Reglas de Oro** — readme_reglas_de_oro_concept, readme_dato_no_medible_concept, readme_lista_blanca_concept, readme_deploy_independencia_concept [EXTRACTED 1.00]
+- **Toolchain de Despliegue** — web_desplegar, readme_backend_go_concept, readme_deploy_estructura_placa_concept, readme_rollback_concept [EXTRACTED 1.00]
+- **Las 3 Puertas de Entrada** — readme_puertas_de_entrada_concept, readme_web_ui_concept, docs_01_consola_serie_concept, comandos_entrar_placa_concept [EXTRACTED 1.00]
+- **Decisión de referencia visual del mockup** — orange_pi_zero_3_repeater_dashboard_mockup, taller_web_readme_referencia_visual_mockup, web_readme_reglas_frontend [INFERRED 0.75]
+- **Web como Puerta de Recuperación** — readme_web_ui_concept, readme_diagnostico_concept, readme_deploy_independencia_concept, readme_arranque_por_niveles_concept [INFERRED 0.85]
+- **Salud DNS por socket tras el hallazgo 12** — docs_05_hallazgos_y_problemas_hallazgo_dnsmasq_port_0, web_backend_readme_api_endpoint_status, taller_web_readme_criterio_velocimetro [INFERRED 0.85]
+
+## Communities (57 total, 30 thin omitted)
+
+### Community 0 - "Sesiones y Auth del Backend"
+Cohesion: 0.05
+Nodes (55): limiter, sesiones, ModoConfig, Comando, RedRouter, BorrarSesion(), CargarHash(), ClaveCorrecta() (+47 more)
+
+### Community 1 - "Frontend JS: API y App"
+Cohesion: 0.12
+Nodes (44): alExpirar(), api(), en401(), CMDS, correr(), dentro(), filtrar(), fuera() (+36 more)
+
+### Community 2 - "Puente Serie TTL (opi)"
+Cohesion: 0.09
+Nodes (26): Bugs Seriales Corregidos, Arquitectura FIFO del Puente Serie, docs/02 — Herramientas, Marcador de Fin de Comando, opi-ctl.py (cliente), opi-serial.py (daemon), opi.sh (atajo), do_send() (+18 more)
+
+### Community 3 - "Docs: Mapa, Placa y Comandos"
+Cohesion: 0.11
+Nodes (38): Comandos de Acceso Rápido, Lado Laptop (repo), Lado Placa (/opt/orangepi-repeter), docs/00 — Mapa de Navegación, Servicios Systemd, Consola Serie (TTL), Hardware Orange Pi Zero 3, docs/01 — Placa y Consola (+30 more)
+
+### Community 4 - "Backend: service.go y Tests"
+Cohesion: 0.13
+Nodes (32): D-012 · "33 comandos" correctos en el repo, dos rotos en el dispositivo · ABIERTA, IfSubida(), LeerKV(), Run(), RunOK(), APCalidad(), Atoi(), atoi() (+24 more)
+
+### Community 5 - "Mock servidor.mjs"
+Cohesion: 0.10
+Nodes (15): apCalidad(), base(), CATALOGO, clientes(), CMD, diagnostico(), ESPERA_APLICANDO, FRONTEND (+7 more)
+
+### Community 6 - "Banco de pruebas verificar.mjs"
+Cohesion: 0.09
+Nodes (19): attrsDe(), avisos, ce, claseDe(), cookies, cw, el(), erroresConsola (+11 more)
+
+### Community 7 - "Modelos de Datos del Backend"
+Cohesion: 0.12
+Nodes (24): ActividadInfo, APConfig, APInfo, APQuality, BandaConfig, CapacidadInfo, ConsumoInfo, Diagnostico (+16 more)
+
+### Community 8 - "Hallazgos y Scripts N2-N4"
+Cohesion: 0.10
+Nodes (21): Arranque por niveles N2–N4, scripts/conectar-wifi.sh (nivel 2), scripts/iniciar-hotspot.sh (nivel 3), Hallazgo 17: sin red raíz la placa quedaba inalcanzable, Hallazgo 3: chequeo de éxito falso por IP vieja, Hallazgo 1: ctrl_interface rompe la asociación, Hallazgo 12: port=0 en dnsmasq sin DNS, Hallazgo 11: pendientes no resueltos (+13 more)
+
+### Community 9 - "Dial SVG (dial.js)"
+Cohesion: 0.29
+Nodes (13): aguja, angMs(), arco(), DIAL, dibujaAguja(), initDial(), initDialsRobusto(), linea() (+5 more)
+
+### Community 10 - "Reglas del Frontend y Mockup"
+Cohesion: 0.20
+Nodes (10): Datos inventados del mockup, Dependencias CDN del mockup, Telemetría simulada con Math.random, bloque ap_calidad, Regla del dato no medible, Verificación del SVG por muestreo de píxeles, verificar.mjs (banco de pruebas del frontend), bloque ap_calidad del backend (+2 more)
+
+### Community 11 - "Docs: Diagnostico y Radios"
+Cohesion: 0.29
+Nodes (7): 03 — Diagnóstico (documento), Tres radios WiFi de la Orange Pi, Limitaciones conocidas, Reparto de radios (subida / AP / repuesto), Hallazgo 6: sin RTC y NTP bloqueado, Fallo DKMS: ARCH=aarch64 vs arm64, Fallo gcc: -fmin-function-alignment=8
+
+### Community 12 - "Mockup y Vistas UI"
+Cohesion: 0.33
+Nodes (6): Mockup estático del dashboard (referencia visual), Pestañas del mockup (Estado, Red, Clientes, Diagnósticos), Referencia visual tomada del mockup, index.html (frontend real), Vistas del frontend (Estado, AP, Modo, Sistema, Registro, Consola), Responsive (cortes 720px y 480px)
+
+### Community 13 - "API: Seguridad y Motivos"
+Cohesion: 0.33
+Nodes (6): diagnostico.motivo (tabla de motivos), Autenticación y sesiones, Bloque diagnostico de /api/status, Seguridad del backend, Bloque de recuperación (por dónde entrar / pasos), Vista de login con pista 10.42.0.1:8080
+
+### Community 14 - "Gestion de Redes WiFi"
+Cohesion: 0.40
+Nodes (5): SSID único con BSSID pineado, Hallazgo 13: BSSID anclado en la notebook, Alta/baja/escaneo de redes (recuperado de julio), Endpoints de redes del router, UI de redes del router (Sistema)
+
+### Community 15 - "Despliegue y Backend Go"
+Cohesion: 0.40
+Nodes (5): orangepi-webui.service (nivel 4), Toolchain de Go en la placa, Arquitectura del backend Go, desplegar.sh (lap / solo / placa), Estructura de la carpeta web
+
+### Community 16 - "Script conectar-wifi.sh"
+Cohesion: 0.80
+Nodes (4): aviso(), log(), conectar-wifi.sh script, wait_assoc()
+
+### Community 17 - "Script iniciar-hotspot.sh"
+Cohesion: 0.90
+Nodes (4): aviso(), die(), log(), iniciar-hotspot.sh script
+
+### Community 18 - "Discrepancias"
+Cohesion: 0.07
+Nodes (26): D-001 · Kernel 6.18.33 · ABIERTA, D-002 · Versión de Armbian 26.5.1 · ABIERTA, D-003 · Adaptador de uplink y nombre de interfaz · ABIERTA, D-004 · IP del uplink 192.168.0.8 · ABIERTA, D-005 · Residuo de sesión en comandos.txt · ABIERTA, D-006 · Interfaz hardcodeada en el backend Go · ABIERTA, D-007 · "Todo verificado contra la placa" · ABIERTA, D-008 · Chip del WiFi interno "XR829" · ABIERTA (+18 more)
+
+### Community 19 - "Archivos de Configuracion"
+Cohesion: 0.67
+Nodes (3): Archivos de configuración, Hallazgo 16: valores con espacios en modo.conf, Archivos en disco del sistema
+
+### Community 20 - "Modos y Banda"
+Cohesion: 0.67
+Nodes (3): Modos mismo_ssid y ssid_indep, Endpoints de modo y banda, UI de modo y banda (radios mismo_ssid/ssid_indep, 5g/24g)
+
+### Community 51 - "Evidencias"
+Cohesion: 0.08
+Nodes (25): E-001 · 2026-10-22 · serie (opi.sh) · kernel y uptime, E-002 · 2026-10-22 · serie (opi.sh) · sistema, red y servicios, E-003 · 2026-10-22 · serie (opi.sh) · hardware USB y asociación, E-004 · 2026-10-22 · repo · residuo en comandos.txt, E-005 · 2026-10-22 · repo · hardcodeo de la interfaz de uplink en el backend, E-006 · 2026-10-22 · serie (opi.sh) · PATH sin iw para usuario normal, E-007 · 2026-10-22 · laptop (local) · baud real de la sesión serie, E-008 · 2026-10-22 · repo (local) · cifras del backend y del frontend (+17 more)
+
+### Community 52 - "Tareas de la IA A"
+Cohesion: 0.14
+Nodes (13): A-01 · Inventario inicial del proyecto y del dispositivo · COMPLETADA, A-02 · Verificación serie de las afirmaciones de los README · COMPLETADA, A-03 · Corrección documental con cambios mínimos · EN CURSO, A-04 · Actualización de Graphify y validación · PENDIENTE, A-05 · Revisión final y informe · PENDIENTE, B-01 · Revisión independiente de la documentación · EN CURSO, B-02 · Revisión de consistencia código/docs · PENDIENTE, B-03 · Revisión de las evidencias de la IA A · PENDIENTE (+5 more)
+
+### Community 53 - "Mandato compartido — Auditoría documental de la Orange Pi Zero 3"
+Cohesion: 0.17
+Nodes (11): 1. Misión, 2.1 Hechos de hardware comunicados por el usuario (2026-10-22), 2. Contexto del proyecto, 3. Criterios de clasificación de afirmaciones, 4. Reglas de operación, 5. Protocolo de coordinación por archivos, 6. Responsabilidades, 7. Estado de partida de la auditoría (+3 more)
+
+### Community 54 - "Informe final de la auditoría"
+Cohesion: 0.25
+Nodes (7): 1. Alcance ejecutado, 2. Tareas por instancia, 3. Evidencias utilizadas, 4. Archivos modificados, 5. Discrepancias, 6. Limitaciones, Informe final de la auditoría
+
+### Community 55 - "Inventario de la auditoría"
+Cohesion: 0.25
+Nodes (7): Inventario de la auditoría, Área 1 — Documentos de raíz, Área 2 — Documentos numerados, Área 3 — Código y scripts del repo (verificación de consistencia, no reescritura), Área 4 — Dispositivo (Orange Pi Zero 3), Área 5 — Graphify, Área fuera de alcance
+
+### Community 56 - "auth"
+Cohesion: 0.40
+Nodes (5): auth(), clampLatencia(), cookie(), ctx(), json()
+
+## Knowledge Gaps
+- **71 isolated node(s):** `repetidor`, `SSHPASS`, `Datos inventados del mockup`, `Dependencias CDN del mockup`, `Telemetría simulada con Math.random` (+66 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 229 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+
+## Suggested Questions
+_Questions this graph is uniquely positioned to answer:_
+
+- **Why does `IfSubida()` connect `Backend: service.go y Tests` to `Sesiones y Auth del Backend`, `Inventario de la auditoría`?**
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+- **Are the 12 inferred relationships involving `JsonResp()` (e.g. with `GetSession()` and `PostLogin()`) actually correct?**
+  _`JsonResp()` has 12 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `repetidor`, `SSHPASS`, `Datos inventados del mockup` to the rest of the system?**
+  _71 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Sesiones y Auth del Backend` be split into smaller, more focused modules?**
+  _Cohesion score 0.05467856325783574 - nodes in this community are weakly interconnected._
+- **Why does `Discrepancias` connect `Discrepancias` to `Backend: service.go y Tests`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Should `Frontend JS: API y App` be split into smaller, more focused modules?**
+  _Cohesion score 0.12074829931972789 - nodes in this community are weakly interconnected._
+- **Why does `D-012 · "33 comandos" correctos en el repo, dos rotos en el dispositivo · ABIERTA` connect `Backend: service.go y Tests` to `Discrepancias`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._

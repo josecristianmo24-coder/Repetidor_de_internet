@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 
@@ -47,7 +46,6 @@ func GetModo(w http.ResponseWriter, r *http.Request) {
 	m := config.LeerModo()
 	config.SoloDosModos(m)
 	ind := config.LeerKV("/opt/orangepi-repeter/configs/independiente.conf")
-	m["ap_pass_indep"] = ind["pass"]
 	modo := map[string]any{
 		"modos": []map[string]string{
 			{"id": "mismo_ssid", "nombre": "Mismo SSID del router",
@@ -62,8 +60,10 @@ func GetModo(w http.ResponseWriter, r *http.Request) {
 		"aviso_puente": "El modo puente no existe en esta placa: los drivers wifi no permiten enlistarse a un puente. Los modos disponibles son Mismo SSID y Red independiente.",
 		"modo":         config.LeerModo()["modo"],
 		"banda":        config.LeerModo()["banda"],
-		"ssid_indep":   config.LeerKV("/opt/orangepi-repeter/configs/independiente.conf")["ssid"],
-		"pass_indep":   config.LeerKV("/opt/orangepi-repeter/configs/independiente.conf")["pass"],
+		"ssid_indep":   ind["ssid"],
+		// R-06: la clave del modo indep no viaja en claro por la API; el
+		// panel solo necesita saber si ya hay una guardada.
+		"pass_indep_cargada": ind["pass"] != "",
 		"subnet":       "10.42.0.0/24",
 		"rango_dhcp":   "10.42.0.10 - 10.42.0.254",
 		"lease":        "12h",
@@ -124,9 +124,37 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 		"nota":     "La red se corta unos segundos mientras se reconfigura. Esta pagina permanecera disponible.",
 	})
 
-	go func() {
-		Run("systemctl restart orangepi-repeter", 180)
-	}()
+	service.ReiniciarRepeter()
+}
+
+// validaIndep rechaza SSID/clave con metacaracteres de shell (A1): los
+// valores viajan por modo.conf e independiente.conf y los scripts de arranque
+// los leen al arrancar; aunque se guarden entre comillas, un $(...) o un
+// backtick dentro del valor no puede llegar a interpretarse nunca.
+func validaIndep(ssid, pass string) error {
+	if n := len([]rune(ssid)); n < 1 || n > 32 {
+		return fmt.Errorf("el nombre de red debe tener entre 1 y 32 caracteres")
+	}
+	if strings.ContainsAny(ssid, "\"\\\n\r\t") {
+		return fmt.Errorf("el nombre de red tiene caracteres no permitidos")
+	}
+	if l := len([]rune(pass)); l < 8 || l > 63 {
+		return fmt.Errorf("la clave debe tener entre 8 y 63 caracteres")
+	}
+	if strings.ContainsAny(pass, "\"\\\n\r\t") {
+		return fmt.Errorf("la clave tiene caracteres no permitidos")
+	}
+	prohibidos := "$`;|&<>()\n\r#"
+	if i := strings.IndexAny(ssid, prohibidos); i >= 0 {
+		return fmt.Errorf("el nombre de red tiene caracteres no permitidos")
+	}
+	if i := strings.IndexAny(pass, prohibidos); i >= 0 {
+		return fmt.Errorf("la clave tiene caracteres no permitidos")
+	}
+	// La comilla simple se permite: es valida en SSIDs/claves reales y con
+	// el quoting actual (EscribirKV entre comillas dobles + parser kv) no
+	// tiene efecto de expansion.
+	return nil
 }
 
 func PostIndep(w http.ResponseWriter, r *http.Request) {
@@ -139,59 +167,45 @@ func PostIndep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.SSID = strings.TrimSpace(in.SSID)
-	if n := len(in.SSID); n < 1 || n > 32 {
-		ErrorResponse(w, "el nombre de red debe tener entre 1 y 32 caracteres", 400)
-		return
-	}
-	if strings.ContainsAny(in.SSID, "\"\\\n\r\t") {
-		ErrorResponse(w, "el nombre de red tiene caracteres no permitidos", 400)
-		return
-	}
-	if l := len(in.Pass); l < 8 || l > 63 {
-		ErrorResponse(w, "la clave debe tener entre 8 y 63 caracteres", 400)
-		return
-	}
-	if strings.ContainsAny(in.Pass, "\"\\\n\r\t") {
-		ErrorResponse(w, "la clave tiene caracteres no permitidos", 400)
-		return
-	}
-	ind := map[string]string{}
-	b, _ := os.ReadFile("/opt/orangepi-repeter/configs/independiente.conf")
-	for _, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
-			continue
+	in.Pass = strings.TrimSpace(in.Pass)
+	// R-06: pass vacio = mantener la clave ya guardada (solo cambia el
+	// SSID). Si nunca hubo clave, se exige.
+	if in.Pass == "" {
+		actual := config.LeerIndep()["pass"]
+		if actual == "" {
+			ErrorResponse(w, "falta la clave de la red independiente", 400)
+			return
 		}
-		if i := strings.Index(l, "="); i > 0 {
-			k := strings.TrimSpace(l[:i])
-			v := strings.TrimSpace(l[i+1:])
-			if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
-				v = v[1 : len(v)-1]
-			}
-			if k == "ssid" || k == "pass" {
-				ind[k] = v
-			}
-		}
+		in.Pass = actual
 	}
+	if err := validaIndep(in.SSID, in.Pass); err != nil {
+		ErrorResponse(w, err.Error(), 400)
+		return
+	}
+	ind := config.LeerIndep()
 	if ind["ssid"] == in.SSID && ind["pass"] == in.Pass {
 		JsonResp(w, map[string]any{"status": "sin_cambios"})
 		return
 	}
-	// Guardar independiente.conf
-	os.WriteFile("/opt/orangepi-repeter/configs/independiente.conf", []byte(fmt.Sprintf("ssid=\"%s\"\npass=\"%s\"\n", in.SSID, in.Pass)), 0600)
-	// Actualizar modo.conf tambien
+	// Guardar independiente.conf (0600 via EscribirKV: lleva la pass)
+	if err := config.EscribirIndep(map[string]string{"ssid": in.SSID, "pass": in.Pass}); err != nil {
+		ErrorResponse(w, "no se puede escribir independiente.conf: "+err.Error(), 500)
+		return
+	}
+	// Actualizar modo.conf tambien (A5: guardado con EscribirModo, 0600)
 	m := config.LeerModo()
 	m["ap_ssid_indep"] = in.SSID
 	m["ap_pass_indep"] = in.Pass
-	// SoloDosModos
-	if m["modo"] != "ssid_indep" {
-		m["modo"] = "mismo_ssid"
+	if err := config.EscribirModo(m); err != nil {
+		ErrorResponse(w, "no se puede escribir modo.conf: "+err.Error(), 500)
+		return
 	}
-	if m["banda"] != "24g" {
-		m["banda"] = "5g"
-	}
-	// Guardar modo.conf
-	os.WriteFile("/opt/orangepi-repeter/configs/modo.conf", []byte(fmt.Sprintf("modo=\"%s\"\nbanda=\"%s\"\nap_ssid_indep=\"%s\"\nap_pass_indep=\"%s\"\nap_subnet=\"%s\"\nap_rango_ini=\"%s\"\nap_rango_fin=\"%s\"\nap_ip=\"%s\"\nap_lease=\"%s\"\n", m["modo"], m["banda"], m["ap_ssid_indep"], m["ap_pass_indep"], m["ap_subnet"], m["ap_rango_ini"], m["ap_rango_fin"], m["ap_ip"], m["ap_lease"])), 0644)
 
-	JsonResp(w, map[string]any{"status": "guardado", "aplicar": "hace falta aplicar los cambios para que el AP lo tome"})
+	JsonResp(w, map[string]any{
+		"status": "aplicando",
+		"nota":   "La red se corta unos segundos mientras se reconfigura. Esta pagina permanecera disponible.",
+	})
+	// A5: el guardado debe aplicarse; antes el PostIndep no reiniciaba y el
+	// SSID nuevo nunca llegaba al hostapd.
+	service.ReiniciarRepeter()
 }

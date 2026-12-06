@@ -4,15 +4,15 @@ REFERENCIA RÁPIDA — repetidor Orange Pi Zero 3
 == ENTRAR A LA PLACA ==
 web:     http://10.42.0.1:8080  (siempre)   o   http://<ip-uplink>:8080
          clave de la web: josecri.24
-ssh:     sshpass -e ssh jose@192.168.0.8     (SSHPASS=josecri.24; IP por DHCP)
+ssh:     sshpass -e ssh jose@192.168.0.20     (SSHPASS=josecri.24; IP por DHCP, hoy .20)
 serial:  nohup python3 opi-serial.py >/tmp/opencode/opi-daemon.err 2>&1 &
-         ./opi.sh "comando"                  (38400 baud; login jose/josecri.24)
-         pantalla directa: sudo screen /dev/ttyUSB0 38400
+         ./opi.sh "comando"                  (115200 baud; login jose/josecri.24)
+         pantalla directa: sudo screen /dev/ttyUSB0 115200
 
 == ESTADO RÁPIDO ==
 ./opi.sh "systemctl is-active orangepi-repeter orangepi-webui"
-./opi.sh "sudo iw dev wlan0 info; sudo iw dev wlx000c43af05e7 link"
-./opi.sh "ip -4 addr show wlx000c43af05e7 | grep inet"
+./opi.sh "sudo iw dev wlan0 info; sudo iw dev wlxc83a35ae2b24 link"
+./opi.sh "ip -4 addr show wlxc83a35ae2b24 | grep inet"
 journalctl -u orangepi-repeter -n 40 --no-pager
 journalctl -u orangepi-webui  -n 40 --no-pager
 
@@ -23,7 +23,7 @@ journalctl -u orangepi-webui  -n 40 --no-pager
 si cambia la IP:  HOST=jose@<ip-nueva> ./web/desplegar.sh
 
 == API DE PRUEBA (con sesión) ==
-IP=192.168.0.8
+IP=192.168.0.20   # uplink por DHCP: hoy .20, puede cambiar (ver "ESTADO RAPIDO")
 curl -s -c /tmp/ck -X POST -H 'Content-Type: application/json' \
      -d '{"password":"josecri.24"}' http://$IP:8080/api/login
 curl -s -b /tmp/ck http://$IP:8080/api/status | head -c 300
@@ -44,5 +44,92 @@ journalctl -u orangepi-repeter               log de arranque N2/N3
 == EMERGENCIA ==
 sin uplink:  la web sigue en http://10.42.0.1:8080 (es la puerta de recuperación)
 web caída:   systemctl restart orangepi-webui   (por SSH o serial)
-si nada responde: cable TTL, 38400 — ver docs/01-placa-y-consola.md
+si nada responde: cable TTL, 115200 — ver docs/01-placa-y-consola.md
 rollback:    respaldos en /opt/orangepi-repeter/backup-deploy-<fecha>/ (ver README-DEPLOY.md)
+
+
+
+
+
+
+# Reparación integral de bugs — Orange Pi Zero 3
+
+Quiero que repares todos los bugs del informe `docs/auditoria-bugs-2026-10/`, especialmente los del archivo `informe-final.md` o el informe equivalente que encuentres en el proyecto.
+
+Mi equipo es una Orange Pi Zero 3 de 4 GB que funciona como repetidor de Internet mediante adaptadores Wi-Fi USB. Tienes acceso al proyecto desde VS Code y a la placa mediante Serial TTL USB.
+
+## Trabajen dos IA
+
+**IA A (tú):** coordinas las reparaciones, controlas la conexión serie, asignas tareas, integras cambios y validas los resultados.
+
+**IA B:** inicia una segunda instancia de OpenCode, explícale toda la misión y asígnale revisiones independientes de código, pruebas y detección de errores. Yo solo hablaré contigo. Coordínense mediante mecanismos reales disponibles o archivos compartidos; no finjan comunicación ni trabajo realizado.
+
+Eviten editar simultáneamente los mismos archivos.
+
+## Bugs que deben corregir
+
+1. **Crítico:** filtración de la contraseña del AP mediante `/api/status`, campo `ap.seguridad`.
+2. **Alto:** posible inyección de comandos a través de `modo.conf` y valores no validados.
+3. **Alto:** permisos inseguros `644` en archivos que contienen contraseñas, tanto en el backend como en scripts de arranque y conexión Wi-Fi.
+4. **Alto:** procesos de red sin recuperación automática adecuada y efectos secundarios de `pkill wpa_supplicant`.
+5. **Alto:** fallo de `clock-http.service` al arrancar sin conectividad.
+6. **Alto:** guardado de la configuración independiente que no aplica los cambios correctamente.
+7. **Medio:** reinicios concurrentes de servicios al guardar configuraciones.
+8. **Medio:** clientes desconectados mostrados como conectados en la API.
+9. **Medio:** peticiones del frontend sin timeout y errores que dejan datos antiguos visibles.
+10. **Medio:** acceso SSH como root con contraseña desde la red del AP.
+11. **Medio:** ahorro de energía del adaptador AIC que podría contribuir a la latencia; medir antes y después de cambiarlo.
+12. **Medio:** valor `HOST` predeterminado peligroso en `desplegar.sh`.
+13. **Bajos y restantes:** limiter de login sin límite, errores de generación de tokens no comprobados, sesiones antiguas que permanecen válidas tras reautenticarse, metadatos en logs, diagnóstico incorrecto de clientes, máximo de clientes inventado, configuración DNS duplicada, archivo de red que sombrea la configuración estática, región Wi-Fi incorrecta y errores de Bluetooth.
+
+Comprueba cada punto contra el código y el estado actual antes de modificarlo. Si un hallazgo no se reproduce, está obsoleto o ya fue corregido, documenta el motivo en vez de aplicar cambios innecesarios.
+
+## Método obligatorio
+
+1. Inspecciona primero el estado de Git, los cambios existentes, el informe de auditoría y Graphify. **No sobrescribas ni descartes trabajo previo.**
+2. Prioriza los fallos críticos de seguridad y los permisos de secretos.
+3. Diseña y aplica correcciones mínimas, seguras y persistentes. No te limites a parches temporales.
+4. Haz pruebas que fallen antes de la corrección y pasen después cuando sea viable (RED → GREEN).
+5. Ejecuta pruebas del backend, compilación, `go vet`, pruebas unitarias y validaciones de scripts o frontend según corresponda.
+6. Revisa los efectos de cada cambio sobre el AP, el uplink, DHCP, DNS, NAT, la API y el panel web.
+7. Actualiza los documentos afectados y Graphify si los cambios modifican las relaciones del proyecto.
+8. La IA B debe revisar independientemente las correcciones y buscar regresiones. La IA A debe resolver las observaciones antes de dar el trabajo por terminado.
+
+## Autorización de reparación y despliegue
+
+Autorizo expresamente que repares los bugs identificados, modifiques configuraciones y servicios, reinicies procesos, reinicies la Orange Pi y despliegues los cambios necesarios, aunque durante el proceso se pierda temporal o permanentemente el acceso por red o Serial TTL USB.
+
+No necesitas consultarme antes de realizar cambios que puedan interrumpir el AP, el uplink, SSH, la API, el panel web o la conexión serie.
+
+Reglas obligatorias:
+
+1. Antes de modificar archivos, conserva respaldos recuperables de las configuraciones y del código afectados. No sobrescribas los respaldos anteriores.
+2. Prioriza la seguridad: elimina la filtración de contraseñas, corrige la inyección de comandos y evita que los secretos vuelvan a quedar con permisos inseguros.
+3. Aplica cambios por etapas cuando sea útil para detectar regresiones; no necesitas mantener el servicio disponible durante toda la reparación.
+4. Puedes reiniciar servicios y la placa cuando sea necesario para validar las correcciones.
+5. No ejecutes comandos destructivos indiscriminados, no borres datos ajenos a la reparación y no descartes cambios existentes en Git.
+6. Si pierdes el acceso, intenta recuperarlo mediante los mecanismos disponibles. Si no puedes recuperarlo, registra el último estado conocido, los cambios aplicados y los pasos necesarios para la recuperación física.
+7. Valida cada corrección mediante pruebas reales siempre que sea posible. Distingue los cambios comprobados en la placa de los que solo se validaron en código.
+8. La IA B debe revisar las modificaciones independientemente y comunicar cualquier bug restante o regresión a la IA A.
+9. No hagas commit ni ocultes fallos para presentar la misión como completada.
+
+Continúa hasta corregir todos los hallazgos que puedan solucionarse de forma segura, incluidos los de gravedad baja. Si un problema no puede corregirse o verificarse, documenta exactamente por qué y qué falta.
+
+**La disponibilidad temporal del repetidor no es una prioridad; la corrección, la seguridad y la verificación sí lo son.**
+
+## Criterios de finalización
+
+No declares todo arreglado hasta comprobar cada hallazgo individualmente. Para cada uno registra:
+
+- Estado inicial y causa confirmada.
+- Archivos modificados.
+- Corrección aplicada.
+- Pruebas ejecutadas y resultados reales.
+- Validación en la placa, cuando corresponda.
+- Riesgos, limitaciones o pruebas pendientes.
+
+Al terminar, entrega una tabla de todos los hallazgos con estados **CORREGIDO Y VERIFICADO**, **CORREGIDO SOLO EN CÓDIGO**, **NO REPRODUCIDO**, **PENDIENTE** o **BLOQUEADO**, y resume qué hizo cada IA.
+
+**Puedes modificar el código y los archivos necesarios para reparar los bugs**, pero no hagas commit ni descartes cambios de Git. Despliega a la Orange Pi solo después de validar el código y comprobar que el procedimiento de recuperación es seguro. Si el despliegue requiere una decisión que pueda interrumpir el servicio sin recuperación garantizada, consúltame primero.
+
+Empieza por inspeccionar el informe, Graphify y el estado actual de Git. Después, coordina a las dos IA y avanza desde los fallos más graves hasta los menores, sin declarar éxito sin evidencia.

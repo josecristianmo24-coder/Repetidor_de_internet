@@ -1,0 +1,6 @@
+[Unit]
+Description=Vigilancia de salud del uplink (RF/DNS/ruta)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/orangepi-repeter/scripts/salud-uplink.sh

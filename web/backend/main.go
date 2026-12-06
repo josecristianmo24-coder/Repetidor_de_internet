@@ -7,6 +7,7 @@ import (
 	"repetidor/internal/auth"
 	"repetidor/internal/config"
 	"repetidor/internal/handlers"
+	"repetidor/internal/service"
 )
 
 const puerto = ":8080"
@@ -15,6 +16,7 @@ func main() {
 	if err := auth.CargarHash(); err != nil {
 		log.Fatalf("no puedo arrancar sin clave de acceso: %v", err)
 	}
+	service.IniciarMedicionRendimiento()
 
 	mux := http.NewServeMux()
 

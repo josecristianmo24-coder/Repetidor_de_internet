@@ -1,0 +1,18 @@
+# Config de systemd-networkd para el AP del repetidor (wlan0).
+# Instalacion en la placa:
+#   sudo cp scripts/systemd-network/30-ap-wlan0.network /etc/systemd/network/
+#   sudo systemctl restart systemd-networkd
+#
+# Por que existe: sin gestionar wlan0, networkd reportaba ONLINE_STATE=offline
+# (su unico link gestionado era end0 sin cable) y systemd-timesyncd nunca
+# sincroniza porque su main solo conecta si network_is_online() es true.
+# Con wlan0 gestionado y routable el agregado pasa a "partial" y el gate se
+# abre. Ver docs/05, hallazgo 6 (actualizacion 2026-10-22).
+#
+# Sin Address fija: iniciar-hotspot.sh pone la IP que diga modo.conf, asi
+# se puede repetir otra red con otra subred sin editar este archivo.
+[Match]
+Name=wlan0
+
+[Network]
+ConfigureWithoutCarrier=yes
