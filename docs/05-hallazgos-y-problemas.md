@@ -1360,7 +1360,7 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 
 **Verificación:** tras `chmod` + `reset-failed` + `restart` en la placa:
 `orangepi-repeter` y `orangepi-webui` `active`, enlace a `ARRIS-72F2` ch11
-(-65 dBm, RX 1.0 Mbit/s, TX MCS7). Commit y push en el mismo flujo.
+(-65 dBm, RX 1.0 Mbit/s, TX MCS7). Commit y push en el mismo flujo. A las 20:52, `apply` desde GitHub desplegó `c9c3bb9` (backup `actualiza-20261205-205157`): servicios `active`, scripts `755`, 10/10 pings, 0% pérdida.
 
 ---
 
