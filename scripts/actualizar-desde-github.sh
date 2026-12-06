@@ -1,5 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+if [ "$(id -u)" -eq 0 ]; then
+  exec sudo -u jose env HOME=/home/jose PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin bash "$0" "$@"
+fi
 REPO_URL="https://github.com/josecristianmo24-coder/Repetidor_de_internet.git"
 SRC="/home/jose/Repetidor_de_internet"
 DST="/opt/orangepi-repeter"
