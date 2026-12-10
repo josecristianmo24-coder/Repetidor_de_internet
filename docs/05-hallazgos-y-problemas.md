@@ -1396,7 +1396,7 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 - Final restaurado `usb + wifi`: `wlan0 10.42.0.1/24`, `hostapd` y `dnsmasq` arriba, NAT 1 por `wlxc83a35ae2b24`, `end0` sin IP.
 - `go vet ./...`, `go test ./...`, `bash -n scripts/*.sh` y `node taller-web/verificar.mjs` (99 comprobaciones) OK.
 
-**Vigencia / límite honesto:** no hay cable Ethernet conectado a la placa en este momento (`carrier=0`), así que el camino completo "cable → DHCP → NAT" y la rama de `salud-uplink.sh` con bitrate omitido quedan pendientes de probar con cable. Lo verificado es el cambio de modos, el rechazo de combinaciones, el apagado real de `hostapd` y la restauración sin perder acceso.
+**Vigencia (con cable conectado).** Con el cable puesto (`carrier=1`) la placa quedó en `uplink_tipo=ethernet` con `end0 192.168.0.14/24`, ruta por `end0`, `dhclient -v end0` y sin `wpa_supplicant` en el dongle; NAT con contadores sobre `end0`; ping a 8.8.8.8 0% pérdida (36 ms avg); `/api/status` con `uplink.medio=ethernet`, `salud.uplink/internet/ap=true` y `diagnostico=ok`. La traza de `salud-uplink.sh` con `bash -x` mostró **0 llamadas a `iw dev`** y dejó `malos=0`, `paso=0`. Queda solo observación prolongada del watchdog con cable.
 
 ---
 
