@@ -173,6 +173,9 @@ h2.sep-t:first-of-type{margin-top:0}
 .dato > b{font-family:var(--mono);font-size:13.5px;text-align:right;word-break:break-all;min-width:0;font-weight:500}
 .dato .v{font-family:var(--mono);font-size:13.5px;text-align:right;word-break:break-all;min-width:0}
 .dato .v.t{font-family:inherit;font-size:14.5px}
+/* Selector de canal: ancho para la opcion mas larga ("11 (sin solapamiento)")
+   sin desbordar la fila en escritorio. */
+.dato.canal-dato select{width:230px;min-width:210px;max-width:100%}
 .dual{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 @media(max-width:1000px){.dual{grid-template-columns:1fr}}
 
@@ -481,4 +484,7 @@ h2.sep-t:first-of-type{margin-top:0}
   .net{padding:14px 16px}
   .conClave button{font-size:13px;padding:3px 8px}
   #rScanList{padding:12px}
+  /* Canal del AP: la fila se apila para no aplastar el select ni desbordar */
+  .dato.canal-dato{flex-direction:column;align-items:stretch;gap:8px}
+  .dato.canal-dato select{width:100%;min-width:0;font-size:16px} /* 16px evita zoom iOS */
 }

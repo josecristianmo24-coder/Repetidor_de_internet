@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "web/backend/main.go": {
-    "mtime": 1796519324.8660207,
-    "seen": 1796872659.998614,
-    "ast_hash": "302e35dd8dffc787ac5a38c0ef1b2c6c",
+    "mtime": 1796875542.6292105,
+    "seen": 1796875616.911435,
+    "ast_hash": "be66079d5055ce56140c9e56e78640f7",
     "semantic_hash": ""
   },
   "web/desplegar.sh": {
@@ -144,9 +144,9 @@
     "semantic_hash": "9ac992451460b64dd0407daf8f0bb0fd"
   },
   "web/frontend/network.js": {
-    "mtime": 1796872254.2509377,
-    "seen": 1796872659.9986212,
-    "ast_hash": "5c9f56659c7b51d31f3b8151b43e536c",
+    "mtime": 1796875559.0319445,
+    "seen": 1796875616.911447,
+    "ast_hash": "02b934c5823fd9c86ca54fd00d1bc4e2",
     "semantic_hash": ""
   },
   "web/frontend/redes.js": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "web/frontend/index.html": {
-    "mtime": 1796872161.0163207,
-    "seen": 1796872659.9986758,
-    "ast_hash": "17abd350c4c124bd2947b0bfa155bb0d",
+    "mtime": 1796875542.7102141,
+    "seen": 1796875616.911499,
+    "ast_hash": "3886c7f0f7aa5ad40bbdab961df1797f",
     "semantic_hash": ""
   },
   "web/frontend/favicon.svg": {
@@ -471,6 +471,12 @@
     "mtime": 1796525475.8751316,
     "seen": 1796872659.9985807,
     "ast_hash": "48ca8db26b7672d6fa42662a27175904",
+    "semantic_hash": ""
+  },
+  "web/backend/main_test.go": {
+    "mtime": 1796875582.7550066,
+    "seen": 1796875616.911438,
+    "ast_hash": "2829fbad4010742533b4b19bfca4be0b",
     "semantic_hash": ""
   }
 }

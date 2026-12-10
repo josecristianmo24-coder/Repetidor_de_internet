@@ -420,7 +420,7 @@ function pintaCanales(preferido) {
   const elegido = lista.includes(preferido) ? preferido
     : (lista.includes(CANAL_DEFECTO[banda]) ? CANAL_DEFECTO[banda] : lista[0]);
   $('bCanal').innerHTML = lista.map(c =>
-    `<option value="${esc(c)}">${esc(c)}${banda === '24g' && ['1', '6', '11'].includes(c) ? ' (sin solape)' : ''}</option>`).join('');
+    `<option value="${esc(c)}">${esc(c)}${banda === '24g' && ['1', '6', '11'].includes(c) ? ' (sin solapamiento)' : ''}</option>`).join('');
   $('bCanal').value = elegido;
 }
 function pintaSel() {
