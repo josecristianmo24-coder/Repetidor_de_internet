@@ -43,7 +43,7 @@ var catalogo = []Comando{
 		Desc: "El limite legal de potencia y canales por pais.", Cmd: "iw reg get"},
 	{ID: "cap", Grupo: "Interfaz wifi", Nombre: "Capacidades de la placa",
 		Desc: "Bandas y canales que soporta el hardware.",
-		Cmd: "iw list | grep -E '^Wiphy|^[[:space:]]*Band [0-9]+:|^[[:space:]]*Frequencies:|^[[:space:]]*\\* [0-9]+ MHz'"},
+		Cmd:  "iw list | grep -E '^Wiphy|^[[:space:]]*Band [0-9]+:|^[[:space:]]*Frequencies:|^[[:space:]]*\\* [0-9]+ MHz'"},
 	{ID: "respaldo_info", Grupo: "Interfaz wifi", Nombre: "Placa wifi de respaldo",
 		Desc: "Estado del segundo dongle USB.", Cmd: "iw dev wlxccbabd6ea9e9 info 2>&1 | head -6"},
 
@@ -141,7 +141,12 @@ func PostComando(w http.ResponseWriter, r *http.Request) {
 	}
 	cmd := c.Cmd
 	if c.Subida != "" {
-		cmd = "iw dev " + config.IfSubida() + " " + c.Subida
+		if config.IfSubida() == config.IfEthernet {
+			// end0 no es inalambrica: iw no aplica. Se muestra IP y carrier.
+			cmd = "ip -br addr show " + config.IfEthernet + "; cat /sys/class/net/" + config.IfEthernet + "/carrier 2>/dev/null || true"
+		} else {
+			cmd = "iw dev " + config.IfSubida() + " " + c.Subida
+		}
 	}
 	inicio := time.Now()
 	salida := service.Run(cmd, 45)

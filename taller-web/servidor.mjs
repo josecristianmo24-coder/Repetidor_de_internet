@@ -58,6 +58,11 @@ function base() {
     modo: 'mismo_ssid',
     banda: '5g',
     canal: '36',
+    uplink_tipo: 'usb',
+    uplink_usb_if: 'auto',
+    salida_ap: 'wifi',
+    eth: { interfaz: 'end0', carrier: false, operstate: 'down', ip: '' },
+    usb_adaptadores: [{ interfaz: 'wlxc83a35ae2b24', estado: 'up', ip: '192.168.0.19/24' }],
     modoCfg: {
       modo: 'mismo_ssid',
       banda: '5g',
@@ -81,6 +86,7 @@ function status(esc) {
 
   const s = {
     uplink: {
+      medio: 'usb',
       interfaz: 'wlx000c43af05e7', ip: '192.168.0.19/24', subnet: '24', mac: '00:0c:43:af:05:e7',
       estado: 'arriba', ssid: SSID, bssid: BSSID_ROUTER, senal: '-62', canal: 6,
       frecuencia: '2437 MHz', tx_bitrate: '54.0 Mbit/s', rx_bitrate: '54.0 Mbit/s',
@@ -545,6 +551,8 @@ createServer(async (req, res) => {
       ],
       aviso_puente: 'El modo «misma IP del router» no es compatible con esta placa: los tres controladores wifi (rt2800usb, Unisoc y rtl8192eu) responden «Device does not allow enslaving to a bridge». Además, un punto de acceso que repite el nombre del router sin un puente real actúa como señuelo e interrumpe la conexión a Internet de los equipos que se asocien, por lo que ha sido descartado por seguridad.',
       modo: b.modoCfg.modo, banda: b.modoCfg.banda, canal: b.canal, canales: CANALES,
+      uplink_tipo: b.uplink_tipo, uplink_usb_if: b.uplink_usb_if, salida_ap: b.salida_ap,
+      eth: b.eth, usb_adaptadores: b.usb_adaptadores,
       ssid_indep: b.indep.ssid, pass_indep_cargada: !!b.indep.pass,
       subnet: '10.42.0.0/24', rango_dhcp: '10.42.0.10 - 10.42.0.254', lease: '12h', ip_ap: '10.42.0.1',
     });
@@ -579,8 +587,20 @@ createServer(async (req, res) => {
       return json(res, { error: 'canal no valido para ' + banda + ': use ' + CANALES[banda].join(', ') }, 400);
     }
     const canalFinal = canal || CANALES[banda][0];
+    const uplinkTipo = String(ent.uplink_tipo ?? 'usb').trim();
+    const uplinkUsbIf = String(ent.uplink_usb_if ?? 'auto').trim();
+    const salidaAp = String(ent.salida_ap ?? 'wifi').trim();
+    if (!['usb', 'ethernet'].includes(uplinkTipo)) return json(res, { error: 'uplink_tipo desconocido: ' + uplinkTipo }, 400);
+    if (uplinkUsbIf !== 'auto' && !/^wlx[0-9a-fA-F]{12}$/.test(uplinkUsbIf)) return json(res, { error: 'uplink_usb_if invalido: use auto o wlx + 12 hex' }, 400);
+    if (!['wifi', 'wifi_eth', 'eth'].includes(salidaAp)) return json(res, { error: 'salida_ap desconocida: ' + salidaAp }, 400);
+    if (uplinkTipo === 'ethernet' && salidaAp !== 'wifi') return json(res, { error: 'con uplink_tipo=ethernet, end0 es la entrada: salida_ap debe ser wifi' }, 400);
     ESPERA_APLICANDO.hasta = Date.now() + 22000;
-    return json(res, { status: 'aplicando', modo, banda, canal: canalFinal, anterior: { modo: 'mismo_ssid', banda: '5g', canal: '36' }, nota: 'La red se corta unos segundos mientras se reconfigura. No te desconectes.' });
+    return json(res, {
+      status: 'aplicando', modo, banda, canal: canalFinal,
+      uplink_tipo: uplinkTipo, uplink_usb_if: uplinkUsbIf, salida_ap: salidaAp,
+      anterior: { modo: 'mismo_ssid', banda: '5g', canal: '36', uplink_tipo: 'usb', uplink_usb_if: 'auto', salida_ap: 'wifi' },
+      nota: 'La red se corta unos segundos mientras se reconfigura. No te desconectes.',
+    });
   }
   if (p === '/api/comandos' && req.method === 'GET') {
     const grupos = [...new Set(CATALOGO.map((x) => x.grupo))].sort().map((g) => ({ grupo: g, comandos: CATALOGO.filter((x) => x.grupo === g) }));

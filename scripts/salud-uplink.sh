@@ -48,29 +48,37 @@ avg=$(printf '%s\n' "$pingtxt" | awk -F'/' '/^rtt /{print $5; exit}' | tr -d ','
 perd=$(num "$perd")
 printf '%s\n' "$pingtxt" | grep -q '^rtt ' || perd=100
 [ -n "$avg" ] || avg=9999
-peor=99
-rxmb=""
-for muestra in 1 2 3; do
-  rxline=$(sudo /usr/sbin/iw dev "$uplink" link 2>/dev/null | awk -F': ' '/rx bitrate/{print $2; exit}')
-  [ -n "$rxline" ] || { peor=0; break; }
-  mcs=$(printf '%s' "$rxline" | awk -F'MCS ' '/MCS/{print $2; exit}' | awk '{print $1}')
-  if [ -n "$mcs" ]; then
-    [ "$mcs" -lt "$peor" ] && peor="$mcs"
-  else
-    mbps=$(printf '%s' "$rxline" | awk '{print $1}')
-    awk -v r="$mbps" 'BEGIN{exit !(r!="" && r<10)}' && peor=0
-  fi
-  rxmb="$rxline"
-  [ "$muestra" -lt 3 ] && sleep 2
-done
-rx="$peor"
+rx=""
+if [ "$uplink" != "end0" ]; then
+  peor=99
+  rxmb=""
+  for muestra in 1 2 3; do
+    rxline=$(sudo /usr/sbin/iw dev "$uplink" link 2>/dev/null | awk -F': ' '/rx bitrate/{print $2; exit}')
+    [ -n "$rxline" ] || { peor=0; break; }
+    mcs=$(printf '%s' "$rxline" | awk -F'MCS ' '/MCS/{print $2; exit}' | awk '{print $1}')
+    if [ -n "$mcs" ]; then
+      [ "$mcs" -lt "$peor" ] && peor="$mcs"
+    else
+      mbps=$(printf '%s' "$rxline" | awk '{print $1}')
+      awk -v r="$mbps" 'BEGIN{exit !(r!="" && r<10)}' && peor=0
+    fi
+    rxmb="$rxline"
+    [ "$muestra" -lt 3 ] && sleep 2
+  done
+  rx="$peor"
+fi
 getent hosts www.google.com >/dev/null 2>&1 && dns=1 || dns=0
 ip route show default 2>/dev/null | grep -q '^default' && ruta=1 || ruta=0
 
 motivos=""
 [ "$perd" -ge 20 ] && motivos="$motivos perdida=$perd%"
 awk -v a="$avg" 'BEGIN{exit !(a>=150)}' && motivos="$motivos rtt=${avg}ms"
-[ "$rx" -lt 2 ] && motivos="$motivos mcs=$rx"
+[ -n "$rx" ] && [ "$rx" -lt 2 ] && motivos="$motivos mcs=$rx"
+# Cable: en vez de MCS se mira carrier e IPv4 (iw no aplica a end0).
+if [ "$uplink" = "end0" ]; then
+  [ "$(cat /sys/class/net/end0/carrier 2>/dev/null)" = "1" ] || motivos="$motivos carrier"
+  [ -n "$(ip -4 addr show end0 2>/dev/null | grep -oP 'inet \K[0-9.]+')" ] || motivos="$motivos ip"
+fi
 [ "$dns" -eq 0 ] && motivos="$motivos dns"
 [ "$ruta" -eq 0 ] && motivos="$motivos ruta"
 
@@ -106,7 +114,7 @@ fi
 malos=$(( $(num "$(sget malos)") + 1 ))
 sset malos "$malos"
 if [ "$malos" -lt "$REINTENTOS" ]; then
-  log "lectura mala $malos/$REINTENTOS motivo=[$motivos] rx=MCS$rx dns=$dns ruta=$ruta"
+  log "lectura mala $malos/$REINTENTOS motivo=[$motivos] rx=${rx:+MCS$rx}${rx:-cable} dns=$dns ruta=$ruta"
   exit 0
 fi
 
@@ -131,7 +139,7 @@ elif [ "$paso" -ge 3 ] && [ $((now-ultimo_uplink)) -ge "$COOL_UPLINK" ]; then
   accion="uplink"
 fi
 
-log "motivo=[$motivos] perdida=$perd% rtt=${avg}ms rx=MCS$rx dns=$dns ruta=$ruta paso=$paso accion=$accion"
+log "motivo=[$motivos] perdida=$perd% rtt=${avg}ms rx=${rx:+MCS$rx}${rx:-cable} dns=$dns ruta=$ruta paso=$paso accion=$accion"
 
 case "$accion" in
   dns)

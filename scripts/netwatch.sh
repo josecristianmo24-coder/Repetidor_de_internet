@@ -13,6 +13,7 @@ flock -n 9 || { echo "[$(date '+%F %T')] netwatch: lock ocupado; omito" >> "$LOG
 
 now=$(date +%s)
 log() { echo "[$(date '+%F %T')] netwatch: $*" >> "$LOG"; }
+kv() { sed -n "s/^[[:space:]]*$2=\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*$/\1/p" "$1" 2>/dev/null | head -n1; }
 sget() { sed -n "s/^$1=//p" "$EST" 2>/dev/null | head -n1; }
 sset() {
   if grep -q "^$1=" "$EST" 2>/dev/null; then sed -i "s/^$1=.*/$1=$2/" "$EST"
@@ -33,8 +34,13 @@ vigilar() {
   sset "ultimo_$nombre" "$now"; sset "fallos_$nombre" 0
 }
 
-vigilar hostapd "hostapd .*$DIR/configs/hostapd.conf" "$LOG" \
-  hostapd -B "$DIR/configs/hostapd.conf"
+# En salida_ap=eth no hay hostapd a proposito: el AP es dnsmasq en end0.
+# Relanzarlo aqui encenderia la Wi-Fi que el modo pide apagar.
+salida_ap=$(kv "$DIR/configs/modo.conf" salida_ap)
+if [ "$salida_ap" != "eth" ]; then
+  vigilar hostapd "hostapd .*$DIR/configs/hostapd.conf" "$LOG" \
+    hostapd -B "$DIR/configs/hostapd.conf"
+fi
 vigilar dnsmasq "dnsmasq -C $DIR/configs/dnsmasq.conf" "$LOG" \
   dnsmasq -C "$DIR/configs/dnsmasq.conf"
 

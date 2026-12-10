@@ -30,27 +30,27 @@
     "semantic_hash": "515decb7363cc1179452c552a6b36788"
   },
   "scripts/conectar-wifi.sh": {
-    "mtime": 1796519324.8591046,
-    "seen": 1796872659.9985845,
-    "ast_hash": "753fda7a329a63ba68d749c60cdddfcc",
+    "mtime": 1796943830.130675,
+    "seen": 1796944684.4639304,
+    "ast_hash": "eacc013dc064d8ce0fb00076f7503add",
     "semantic_hash": ""
   },
   "scripts/iniciar-hotspot.sh": {
-    "mtime": 1796872411.133095,
-    "seen": 1796872659.9985864,
-    "ast_hash": "b880e054939e190e80967b67c73a2e70",
+    "mtime": 1796943167.4765167,
+    "seen": 1796944684.4639323,
+    "ast_hash": "94faf49be56ea706199fdcbeb313e343",
     "semantic_hash": ""
   },
   "taller-web/servidor.mjs": {
-    "mtime": 1796872290.6932042,
-    "seen": 1796872659.998591,
-    "ast_hash": "54d1e811c2a6d194fd641a1f61f4b4a0",
+    "mtime": 1796942173.702462,
+    "seen": 1796944684.463936,
+    "ast_hash": "e76e3032564a9bb7aeb0ea0c969464eb",
     "semantic_hash": ""
   },
   "taller-web/verificar.mjs": {
-    "mtime": 1796872356.2777503,
-    "seen": 1796872659.9985921,
-    "ast_hash": "2140822eee1750d1630718259663d1e6",
+    "mtime": 1796942206.8449695,
+    "seen": 1796944684.463937,
+    "ast_hash": "691cf59c5529c04a7a9fe3896727819b",
     "semantic_hash": ""
   },
   "web/backend/go.mod": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "web/backend/internal/config/config.go": {
-    "mtime": 1796872026.072801,
-    "seen": 1796872659.9985986,
-    "ast_hash": "3f4465471e545b0597e1879b01d56dc6",
+    "mtime": 1796940771.1686494,
+    "seen": 1796944684.463943,
+    "ast_hash": "7989facbbcdf1a8fc525425eca7b225a",
     "semantic_hash": ""
   },
   "web/backend/internal/handlers/auth.go": {
@@ -78,21 +78,21 @@
     "semantic_hash": ""
   },
   "web/backend/internal/handlers/handlers.go": {
-    "mtime": 1796872066.074898,
-    "seen": 1796872659.9986043,
-    "ast_hash": "2cc8d46e9648975fb24c49b7cce27159",
+    "mtime": 1796941778.100098,
+    "seen": 1796944684.463947,
+    "ast_hash": "45319d9241498fc9cd6755f091ab17c7",
     "semantic_hash": ""
   },
   "web/backend/internal/handlers/redes.go": {
-    "mtime": 1796519324.865645,
-    "seen": 1796872659.9986072,
-    "ast_hash": "34bdf5e217b6d7520984af3a739c1004",
+    "mtime": 1796941749.0241668,
+    "seen": 1796944684.4639497,
+    "ast_hash": "4e8ce4fe3d6a15a75e47e19519291691",
     "semantic_hash": ""
   },
   "web/backend/internal/handlers/terminal.go": {
-    "mtime": 1796871870.1597977,
-    "seen": 1796872659.9986084,
-    "ast_hash": "11d2383ea7961a6364a411cf65708324",
+    "mtime": 1796941778.1002681,
+    "seen": 1796944684.4639509,
+    "ast_hash": "bfec1fb3ded3fe82026ae832f753f9da",
     "semantic_hash": ""
   },
   "web/backend/internal/models/models.go": {
@@ -102,15 +102,15 @@
     "semantic_hash": "2f4b8bcfd69f4774e1b6a20918dfddfb"
   },
   "web/backend/internal/service/service.go": {
-    "mtime": 1796519324.8658898,
-    "seen": 1796872659.9986112,
-    "ast_hash": "fe7ec27dab566417b72610fd97f61204",
+    "mtime": 1796941569.4363103,
+    "seen": 1796944684.4639533,
+    "ast_hash": "9778767f8f94423a92c9c8a0a946dea3",
     "semantic_hash": ""
   },
   "web/backend/internal/service/service_test.go": {
-    "mtime": 1796519324.8659575,
-    "seen": 1796872659.9986126,
-    "ast_hash": "9d04aa1452a68e4dcea3ad5df729c6c5",
+    "mtime": 1796941638.0052242,
+    "seen": 1796944684.4639544,
+    "ast_hash": "52ca38a470834ddf6e4c4fa5709c44e5",
     "semantic_hash": ""
   },
   "web/backend/main.go": {
@@ -144,9 +144,9 @@
     "semantic_hash": "9ac992451460b64dd0407daf8f0bb0fd"
   },
   "web/frontend/network.js": {
-    "mtime": 1796875559.0319445,
-    "seen": 1796875616.911447,
-    "ast_hash": "02b934c5823fd9c86ca54fd00d1bc4e2",
+    "mtime": 1796942145.3423889,
+    "seen": 1796944684.4639635,
+    "ast_hash": "499736fabf0f4b8fa80e36e740d7878f",
     "semantic_hash": ""
   },
   "web/frontend/redes.js": {
@@ -216,15 +216,15 @@
     "semantic_hash": ""
   },
   "docs/04-repetidor.md": {
-    "mtime": 1796872476.2020755,
-    "seen": 1796872659.9986396,
-    "ast_hash": "cdc0e7cbc983f7acaa3eb11b42762a7c",
+    "mtime": 1796942341.6937852,
+    "seen": 1796944684.4639783,
+    "ast_hash": "65cfefc57d515d45d73407737aa1d602",
     "semantic_hash": ""
   },
   "docs/05-hallazgos-y-problemas.md": {
-    "mtime": 1796872493.4008934,
-    "seen": 1796872659.998641,
-    "ast_hash": "017cf6e7de21131dd76d1122b62315c5",
+    "mtime": 1796944648.7500305,
+    "seen": 1796944684.4639795,
+    "ast_hash": "94b9ce4113a3811de375a9a998be4fb4",
     "semantic_hash": ""
   },
   "docs/06-mantenimiento-del-sistema.md": {
@@ -252,15 +252,15 @@
     "semantic_hash": ""
   },
   "web/backend/README-API.md": {
-    "mtime": 1796872453.674022,
-    "seen": 1796872659.9986744,
-    "ast_hash": "c7a3d8b136f3fbc0f154632b4f64eb87",
+    "mtime": 1796942315.095496,
+    "seen": 1796944684.4640102,
+    "ast_hash": "79428ba2dd6c9921bb60137b51217ca1",
     "semantic_hash": ""
   },
   "web/frontend/index.html": {
-    "mtime": 1796875542.7102141,
-    "seen": 1796875616.911499,
-    "ast_hash": "3886c7f0f7aa5ad40bbdab961df1797f",
+    "mtime": 1796942031.4332442,
+    "seen": 1796944684.4640112,
+    "ast_hash": "43eda6ec587bcc4bdd63a71bc11d39d1",
     "semantic_hash": ""
   },
   "web/frontend/favicon.svg": {
@@ -270,9 +270,9 @@
     "semantic_hash": "2ad7c04876b894bd93b4f7c4622a3d20"
   },
   "web/backend/internal/config/config_test.go": {
-    "mtime": 1796871998.7459462,
-    "seen": 1796872659.9986007,
-    "ast_hash": "3c11ad01a7a3d83cdbc2fbdae5293534",
+    "mtime": 1796940682.2008796,
+    "seen": 1796944684.4639447,
+    "ast_hash": "cc3c727a44aced61a24e763daf0f85bf",
     "semantic_hash": ""
   },
   "docs/auditoria-2026-10/00-mandato.md": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "scripts/netwatch.sh": {
-    "mtime": 1796519324.8591046,
-    "seen": 1796872659.9985878,
-    "ast_hash": "14d8bf5f88e12266ac2c63da01727f81",
+    "mtime": 1796943166.600381,
+    "seen": 1796944684.4639337,
+    "ast_hash": "b7d912a2061404c119a6f608de0f8ad0",
     "semantic_hash": ""
   },
   "web/backend/internal/auth/auth_test.go": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "scripts/salud-uplink.sh": {
-    "mtime": 1796519324.8592606,
-    "seen": 1796872659.9985895,
-    "ast_hash": "145c8c293cdb9966fa1398d3c59513e9",
+    "mtime": 1796941307.5737875,
+    "seen": 1796944684.463935,
+    "ast_hash": "a2962bbd6b81d79e615a3267f5393ba4",
     "semantic_hash": ""
   },
   "docs/07-protocolo-serial-y-evidencias.md": {

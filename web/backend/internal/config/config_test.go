@@ -17,28 +17,32 @@ func TestDetectarSubida(t *testing.T) {
 
 	casos := []struct {
 		nombre   string
-		uplinkIf string
+		modo     map[string]string
 		existe   func(string) bool
-		esperado  string
+		esperado string
 	}{
-		{"con dongle AIC en servicio elige el AIC, no el RT3070 hardcodeado",
-			"", existeAIC, "wlxc83a35ae2b24"},
-		{"uplink_if de modo.conf manda aunque el candidato tambien exista",
-			"wlxc83a35ae2b24", todo, "wlxc83a35ae2b24"},
-		{"uplink_if con nombre no valido se ignora y cae al default",
-			"mi-if-rara", nada, IfSubidaDefecto},
+		{"uplink_tipo=ethernet manda end0",
+			map[string]string{"uplink_tipo": "ethernet"}, nada, "end0"},
+		{"usb con uplink_usb_if fijo lo usa",
+			map[string]string{"uplink_tipo": "usb", "uplink_usb_if": "wlxc83a35ae2b24"}, existeAIC, "wlxc83a35ae2b24"},
+		{"usb auto elige el primer candidato presente",
+			map[string]string{"uplink_tipo": "usb", "uplink_usb_if": "auto"}, existeAIC, "wlxc83a35ae2b24"},
+		{"usb_if inexistente cae a autodeteccion",
+			map[string]string{"uplink_tipo": "usb", "uplink_usb_if": "wlx111111111111"}, existeAIC, "wlxc83a35ae2b24"},
+		{"uplink_if legacy wlx sigue mandando en usb",
+			map[string]string{"uplink_if": "wlx000c43af05e7"}, todo, "wlx000c43af05e7"},
+		{"uplink_if=end0 se ignora si uplink_tipo=usb",
+			map[string]string{"uplink_tipo": "usb", "uplink_if": "end0"}, existeAIC, "wlxc83a35ae2b24"},
 		{"con solo el RT3070 conectado lo elige",
-			"", func(s string) bool { return s == "wlx000c43af05e7" }, "wlx000c43af05e7"},
+			map[string]string{"uplink_tipo": "usb"}, func(s string) bool { return s == "wlx000c43af05e7" }, "wlx000c43af05e7"},
 		{"si no hay ninguna interfaz cae al default, igual que el script de arranque",
-			"", nada, "wlx000c43af05e7"},
-		{"uplink_if=end0 se respeta (uplink por cable)",
-			"end0", nada, "end0"},
+			map[string]string{"uplink_tipo": "usb"}, nada, IfSubidaDefecto},
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {
-			got := DetectarSubida(c.uplinkIf, c.existe)
+			got := DetectarSubida(c.modo, c.existe)
 			if got != c.esperado {
-				t.Errorf("DetectarSubida(%q, ...) = %q, esperado %q", c.uplinkIf, got, c.esperado)
+				t.Errorf("DetectarSubida(%v, ...) = %q, esperado %q", c.modo, got, c.esperado)
 			}
 		})
 	}
@@ -61,21 +65,20 @@ func TestDetectarSubidaValidaInterfaz(t *testing.T) {
 	existeAIC := func(s string) bool { return s == "wlxc83a35ae2b24" }
 	casos := []struct {
 		nombre   string
-		uplinkIf string
-		esperado  string
+		modo     map[string]string
+		esperado string
 	}{
-		{"inyeccion shell se ignora", "wlx000c43af05e7; reboot", "wlxc83a35ae2b24"},
-		{"comando entre subindices se ignora", "wlan0 $(whoami)", "wlxc83a35ae2b24"},
-		{"backtick se ignora", "wlan0`id`", "wlxc83a35ae2b24"},
-		{"nombre valido wlx se respeta", "wlx000c43af05e7", "wlx000c43af05e7"},
-		{"end0 es uplink valido (cable)", "end0", "end0"},
-		{"wlan0 no es uplink valido: manda la autodeteccion", "wlan0", "wlxc83a35ae2b24"},
-		{"vacio cae en autodeteccion", "", "wlxc83a35ae2b24"},
+		{"inyeccion shell en uplink_if se ignora", map[string]string{"uplink_if": "wlx000c43af05e7; reboot"}, "wlxc83a35ae2b24"},
+		{"comando entre subindices se ignora", map[string]string{"uplink_if": "wlan0 $(whoami)"}, "wlxc83a35ae2b24"},
+		{"backtick se ignora", map[string]string{"uplink_if": "wlan0`id`"}, "wlxc83a35ae2b24"},
+		{"inyeccion en uplink_usb_if se ignora", map[string]string{"uplink_usb_if": "wlxc83a35ae2b24; rm -rf /"}, "wlxc83a35ae2b24"},
+		{"wlan0 no es uplink valido: manda la autodeteccion", map[string]string{"uplink_if": "wlan0"}, "wlxc83a35ae2b24"},
+		{"vacio cae en autodeteccion", map[string]string{}, "wlxc83a35ae2b24"},
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {
-			if got := DetectarSubida(c.uplinkIf, existeAIC); got != c.esperado {
-				t.Errorf("DetectarSubida(%q) = %q, esperado %q", c.uplinkIf, got, c.esperado)
+			if got := DetectarSubida(c.modo, existeAIC); got != c.esperado {
+				t.Errorf("DetectarSubida(%v) = %q, esperado %q", c.modo, got, c.esperado)
 			}
 		})
 	}
@@ -87,6 +90,52 @@ func TestDetectarSubidaValidaInterfaz(t *testing.T) {
 	}
 	if ValidaInterfazSubida("wlan0; rm -rf /") || ValidaInterfazSubida("") {
 		t.Error("metacaracteres o vacio no deben ser validos")
+	}
+}
+
+// Uplink y salida AP: claves nuevas de modo.conf. Deben estar en DefaultModo y
+// en OrdenModo (si no, EscribirModo las borra en el siguiente guardado).
+func TestModoUplinkSalida(t *testing.T) {
+	m := DefaultModo()
+	if m["uplink_tipo"] != "usb" || m["uplink_usb_if"] != "auto" || m["salida_ap"] != "wifi" {
+		t.Fatalf("defaults = %q/%q/%q, esperado usb/auto/wifi",
+			m["uplink_tipo"], m["uplink_usb_if"], m["salida_ap"])
+	}
+	for _, k := range []string{"uplink_tipo", "uplink_usb_if", "salida_ap"} {
+		hay := false
+		for _, o := range OrdenModo {
+			if o == k {
+				hay = true
+				break
+			}
+		}
+		if !hay {
+			t.Errorf("%q falta en OrdenModo: EscribirModo la perderia", k)
+		}
+	}
+}
+
+func TestSoloDosModosUplinkSalida(t *testing.T) {
+	casos := []struct {
+		nombre            string
+		in                map[string]string
+		tipo, usb, salida string
+	}{
+		{"defaults", map[string]string{}, "usb", "auto", "wifi"},
+		{"ethernet fuerza salida wifi", map[string]string{"uplink_tipo": "ethernet", "salida_ap": "eth"}, "ethernet", "auto", "wifi"},
+		{"usb conserva dongle y salida dual", map[string]string{"uplink_usb_if": "wlxc83a35ae2b24", "salida_ap": "wifi_eth"}, "usb", "wlxc83a35ae2b24", "wifi_eth"},
+		{"tipo invalido cae a usb", map[string]string{"uplink_tipo": "satelite"}, "usb", "auto", "wifi"},
+		{"usb_if invalido cae a auto", map[string]string{"uplink_usb_if": "end0"}, "usb", "auto", "wifi"},
+		{"salida invalida cae a wifi", map[string]string{"salida_ap": "br0"}, "usb", "auto", "wifi"},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			SoloDosModos(c.in)
+			if c.in["uplink_tipo"] != c.tipo || c.in["uplink_usb_if"] != c.usb || c.in["salida_ap"] != c.salida {
+				t.Errorf("quedo %q/%q/%q, esperado %q/%q/%q",
+					c.in["uplink_tipo"], c.in["uplink_usb_if"], c.in["salida_ap"], c.tipo, c.usb, c.salida)
+			}
+		})
 	}
 }
 

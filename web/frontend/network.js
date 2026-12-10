@@ -82,7 +82,8 @@ function comprobaciones(s, u, a) {
   const ipAp = (MODO && MODO.ip_ap) || '\u2014';
   const sv = estadoServicio(s.servicio);
   return [
-    { k: 'Conexión al router',      ok: !!s.uplink,              t: u.ssid || 'sin asociación' },
+    { k: 'Conexión al router',      ok: !!s.uplink,              t: (u.ssid || 'sin conexión') + ' · ' +
+        (u.medio === 'ethernet' ? 'Cable Ethernet (end0)' : 'USB Wi-Fi (' + (u.interfaz || '?') + ')') },
     { k: 'Conectividad a Internet', ok: !!s.internet,            t: s.internet ? 'responde 8.8.8.8' : 'sin respuesta' },
     { k: 'Punto de acceso',         ok: !!s.ap,                  t: s.ap ? (a.ssid || 'activo') : 'hostapd detenido' },
     { k: 'Servidor DHCP',           ok: !!s.dhcp,                t: s.dhcp ? 'entrega direcciones en ' + rango : 'sin escucha en el puerto 67' },
@@ -386,6 +387,11 @@ async function modo() {
   $('mIndep').checked = MODO.modo === 'ssid_indep';
   $('b5g').checked = MODO.banda === '5g';
   $('b24g').checked = MODO.banda === '24g';
+  $('uUsb').checked = MODO.uplink_tipo !== 'ethernet';
+  $('uEth').checked = MODO.uplink_tipo === 'ethernet';
+  $('sWifi').checked = !MODO.salida_ap || MODO.salida_ap === 'wifi';
+  $('sWifiEth').checked = MODO.salida_ap === 'wifi_eth';
+  $('sEth').checked = MODO.salida_ap === 'eth';
   const m = (MODO.modos || []).find(x => x.id === MODO.modo);
   txt('modoActual', m ? m.nombre : MODO.modo);
   const B = { '5g': '5 GHz', '24g': '2.4 GHz' };
@@ -400,6 +406,7 @@ async function modo() {
     : 'Clave de la red (8 caracteres minimo).';
   txt('noPuente', MODO.aviso_puente || '\u2014');
   pintaCanales(MODO.canal);
+  pintaUplink();
   pintaSel(); marcar();
 }
 
@@ -423,6 +430,45 @@ function pintaCanales(preferido) {
     `<option value="${esc(c)}">${esc(c)}${banda === '24g' && ['1', '6', '11'].includes(c) ? ' (sin solapamiento)' : ''}</option>`).join('');
   $('bCanal').value = elegido;
 }
+
+function selUplink() { return $('uEth').checked ? 'ethernet' : 'usb' }
+function selSalida() {
+  if ($('sEth').checked) return 'eth';
+  if ($('sWifiEth').checked) return 'wifi_eth';
+  return 'wifi';
+}
+
+/* Pinta la fuente de Internet y el rol del puerto Ethernet: dongles USB
+   detectados, estado del cable y opciones que se deshabilitan solas. */
+function pintaUplink() {
+  const eth = selUplink() === 'ethernet';
+  const adaptadores = ((MODO && MODO.usb_adaptadores) || []).map(a => a.interfaz).filter(Boolean);
+  const lista = ['auto'].concat(adaptadores);
+  const pref = (MODO && MODO.uplink_usb_if) || 'auto';
+  $('uUsbIf').innerHTML = lista.map(n =>
+    `<option value="${esc(n)}">${n === 'auto' ? 'Automático' : esc(n)}</option>`).join('');
+  $('uUsbIf').value = lista.includes(pref) ? pref : 'auto';
+  $('uUsbIf').disabled = eth;
+
+  const e = (MODO && MODO.eth) || {};
+  $('ethEstado').textContent = (e.carrier ? 'Cable conectado' : 'Sin cable') +
+    (e.ip ? ' · ' + e.ip : '');
+
+  $('sWifiEth').disabled = eth;
+  $('sEth').disabled = eth;
+  // Un solo puerto Ethernet: si end0 es la entrada, la salida queda en Wi-Fi.
+  if (eth && selSalida() !== 'wifi') {
+    $('sWifi').checked = true;
+    $('sWifiEth').checked = false;
+    $('sEth').checked = false;
+  }
+  $('notaUplink').textContent = eth
+    ? 'Con el cable como entrada de Internet, end0 no puede ser ademas el AP: la salida queda solo por Wi-Fi.'
+    : '';
+  ['uUsb', 'uEth', 'sWifi', 'sWifiEth', 'sEth'].forEach(id =>
+    $(id).parentElement.classList.toggle('on', $(id).checked));
+}
+
 function pintaSel() {
   $('mMismo').parentElement.classList.toggle('on', $('mMismo').checked);
   $('mIndep').parentElement.classList.toggle('on', $('mIndep').checked);
@@ -432,7 +478,10 @@ function pintaSel() {
 function marcar() {
   if (!MODO) return;
   const d = selModo() !== MODO.modo || selBanda() !== MODO.banda ||
-    selCanal() !== (MODO.canal || '');
+    selCanal() !== (MODO.canal || '') ||
+    selUplink() !== (MODO.uplink_tipo || 'usb') ||
+    $('uUsbIf').value !== (MODO.uplink_usb_if || 'auto') ||
+    selSalida() !== (MODO.salida_ap || 'wifi');
   $('aplicar').disabled = !d;
   txt('notaCambio', d ? 'Cambios pendientes' : 'Configuración aplicada');
 }
@@ -444,6 +493,10 @@ function marcar() {
   };
 });
 $('bCanal').onchange = marcar;
+['uUsb', 'uEth', 'sWifi', 'sWifiEth', 'sEth'].forEach(id => {
+  $(id).onchange = () => { pintaUplink(); marcar() };
+});
+$('uUsbIf').onchange = marcar;
 
 $('verClave').onclick = () => {
   const p = $('iPass');
@@ -454,6 +507,7 @@ $('verClave').onclick = () => {
 $('aplicar').onclick = async () => {
   if (aplicando) return;
   const m = selModo(), b = selBanda(), c = selCanal();
+  const ut = selUplink(), uif = $('uUsbIf').value, sap = selSalida();
   if (!c) return av('avisoModo', 'No se ha indicado el canal del punto de acceso.', 'mal');
   if (m === 'ssid_indep') {
     const s = $('iSsid').value.trim(), p = $('iPass').value.trim();
@@ -465,7 +519,10 @@ $('aplicar').onclick = async () => {
   try {
     if (m === 'ssid_indep')
       await api('/api/modo-indep', { method: 'POST', body: JSON.stringify({ ssid: $('iSsid').value.trim(), pass: $('iPass').value.trim() }) });
-    const r = await api('/api/modo', { method: 'POST', body: JSON.stringify({ modo: m, banda: b, canal: c }) });
+    const r = await api('/api/modo', {
+      method: 'POST',
+      body: JSON.stringify({ modo: m, banda: b, canal: c, uplink_tipo: ut, uplink_usb_if: uif, salida_ap: sap }),
+    });
     if (r.status === 'sin_cambios') { av('avisoModo', 'La configuración ya era esa.', 'av'); marcar() }
     else { av('avisoModo', 'Aplicando la configuración. La red se interrumpirá entre 15 y 30 segundos; esta página permanecerá disponible.', 'av'); esperar('avisoModo') }
   } catch (e) { av('avisoModo', e.message, 'mal') }

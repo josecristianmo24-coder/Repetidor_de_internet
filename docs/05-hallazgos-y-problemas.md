@@ -1379,6 +1379,25 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 `orangepi-repeter` y `orangepi-webui` `active`, enlace a `ARRIS-72F2` ch11
 (-65 dBm, RX 1.0 Mbit/s, TX MCS7). Commit y push en el mismo flujo. A las 20:52, `apply` desde GitHub desplegó `c9c3bb9` (backup `actualiza-20261205-205157`): servicios `active`, scripts `755`, 10/10 pings, 0% pérdida.
 
+## 38. Uplink seleccionable (USB/Ethernet) y rol del puerto Ethernet
+
+**Método:** observación → causa → corrección → verificación con vigencia.
+
+**Observación (2026-12-10).** El uplink por cable existía a medias: `conectar-wifi.sh` y `salud-uplink.sh` ya conocían `end0`, pero `config.IfSubida()` no lo autodetectaba, `salud.uplink` se decidía con `ssid != ""` (siempre falso por cable), `iniciar-hotspot.sh` rechazaba `end0` como subida, `netwatch` relanzaba `hostapd` aunque el modo lo apagara, y el watchdog medía MCS con `iw` en una interfaz cableada (siempre 0 → reparaciones falsas).
+
+**Causa.** El modelo asumía que la subida era siempre Wi-Fi. La única interfaz cableada de la placa es `end0` (`ip -br link`), `systemd-networkd` tiene `DHCP=no` para ella (`20-wired.network`) y el cliente DHCP lo lanza `conectar-wifi.sh` con `dhclient`.
+
+**Corrección.** Claves `uplink_tipo`, `uplink_usb_if` y `salida_ap` en `modo.conf`, incluidas en `OrdenModo` para que el guardado web no las borre. `IfSubida()` respeta `uplink_tipo`; `salud.uplink` se evalúa por medio (`UplinkOK`) y el AP por salida (`APActivo`). `iniciar-hotspot.sh` arma `wifi`, `wifi_eth` (10.42.0.1 + 10.42.1.1) o `eth` (sin `hostapd`), con `dnsmasq` por interfaz y NAT hacia la subida real. `netwatch` no vigila `hostapd` en `eth`. `salud-uplink.sh` omite MCS en `end0` y mira carrier/IP. Sin cable, `conectar-wifi.sh` ya no espera 60 s de DHCP y limpia la IP de AP residual.
+
+**Verificación (placa en vivo, por serie/SSH).**
+- `wifi_eth`: `end0 10.42.1.1/24`, `wlan0 10.42.0.1/24`, `dnsmasq.conf` con `interface=wlan0` y `interface=end0`, NAT por el dongle, sin `dhclient` en `end0`.
+- `eth`: `hostapd` ausente, `dnsmasq` solo `interface=end0`, `end0 10.42.1.1/24`; dos pasadas manuales de `netwatch` **no** relanzaron `hostapd`.
+- `ethernet`: `POST /api/modo` con `salida_ap=wifi_eth` devolvió **HTTP 400**; con `salida_ap=wifi` quedó `uplink.medio=ethernet` sobre `end0`.
+- Final restaurado `usb + wifi`: `wlan0 10.42.0.1/24`, `hostapd` y `dnsmasq` arriba, NAT 1 por `wlxc83a35ae2b24`, `end0` sin IP.
+- `go vet ./...`, `go test ./...`, `bash -n scripts/*.sh` y `node taller-web/verificar.mjs` (99 comprobaciones) OK.
+
+**Vigencia / límite honesto:** no hay cable Ethernet conectado a la placa en este momento (`carrier=0`), así que el camino completo "cable → DHCP → NAT" y la rama de `salud-uplink.sh` con bitrate omitido quedan pendientes de probar con cable. Lo verificado es el cambio de modos, el rechazo de combinaciones, el apagado real de `hostapd` y la restauración sin perder acceso.
+
 ---
 
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al

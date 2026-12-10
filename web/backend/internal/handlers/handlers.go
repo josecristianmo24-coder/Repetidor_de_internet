@@ -57,28 +57,36 @@ func GetModo(w http.ResponseWriter, r *http.Request) {
 			{"id": "5g", "nombre": "5 GHz", "desc": "Mayor velocidad y menor alcance. Recomendado si se encuentra cerca de la placa."},
 			{"id": "24g", "nombre": "2.4 GHz", "desc": "Mayor alcance y menor velocidad. Recomendado para cubrir otra habitacion o el patio."},
 		},
-		"aviso_puente": "El modo puente no existe en esta placa: los drivers wifi no permiten enlistarse a un puente. Los modos disponibles son Mismo SSID y Red independiente.",
-		"modo":         m["modo"],
-		"banda":        m["banda"],
-		"canal":        m["canal"],
-		"canales":      config.CanalesPorBanda,
-		"ssid_indep":   ind["ssid"],
+		"aviso_puente":    "El modo puente no existe en esta placa: los drivers wifi no permiten enlistarse a un puente. Los modos disponibles son Mismo SSID y Red independiente.",
+		"modo":            m["modo"],
+		"banda":           m["banda"],
+		"canal":           m["canal"],
+		"canales":         config.CanalesPorBanda,
+		"uplink_tipo":     m["uplink_tipo"],
+		"uplink_usb_if":   m["uplink_usb_if"],
+		"salida_ap":       m["salida_ap"],
+		"eth":             service.InfoEthernet(),
+		"usb_adaptadores": service.AdaptadoresUSB(),
+		"ssid_indep":      ind["ssid"],
 		// R-06: la clave del modo indep no viaja en claro por la API; el
 		// panel solo necesita saber si ya hay una guardada.
 		"pass_indep_cargada": ind["pass"] != "",
-		"subnet":       "10.42.0.0/24",
-		"rango_dhcp":   "10.42.0.10 - 10.42.0.254",
-		"lease":        "12h",
-		"ip_ap":        "10.42.0.1",
+		"subnet":             "10.42.0.0/24",
+		"rango_dhcp":         "10.42.0.10 - 10.42.0.254",
+		"lease":              "12h",
+		"ip_ap":              "10.42.0.1",
 	}
 	JsonResp(w, modo)
 }
 
 func PostModo(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Modo  string `json:"modo"`
-		Banda string `json:"banda"`
-		Canal string `json:"canal"`
+		Modo        string `json:"modo"`
+		Banda       string `json:"banda"`
+		Canal       string `json:"canal"`
+		UplinkTipo  string `json:"uplink_tipo"`
+		UplinkUSBIf string `json:"uplink_usb_if"`
+		SalidaAP    string `json:"salida_ap"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		ErrorResponse(w, "peticion invalida", 400)
@@ -87,6 +95,9 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	in.Modo = strings.TrimSpace(in.Modo)
 	in.Banda = strings.TrimSpace(in.Banda)
 	in.Canal = strings.TrimSpace(in.Canal)
+	in.UplinkTipo = strings.TrimSpace(in.UplinkTipo)
+	in.UplinkUSBIf = strings.TrimSpace(in.UplinkUSBIf)
+	in.SalidaAP = strings.TrimSpace(in.SalidaAP)
 
 	switch in.Modo {
 	case "mismo_ssid", "ssid_indep":
@@ -99,6 +110,33 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Banda != "5g" && in.Banda != "24g" {
 		ErrorResponse(w, "banda desconocida: "+in.Banda+" (use 5g o 24g)", 400)
+		return
+	}
+	if in.UplinkTipo == "" {
+		in.UplinkTipo = "usb"
+	}
+	if in.UplinkTipo != "usb" && in.UplinkTipo != "ethernet" {
+		ErrorResponse(w, "uplink_tipo desconocido: "+in.UplinkTipo+" (use usb o ethernet)", 400)
+		return
+	}
+	if in.UplinkUSBIf == "" {
+		in.UplinkUSBIf = "auto"
+	}
+	if !config.ValidaUSBIf(in.UplinkUSBIf) {
+		ErrorResponse(w, "uplink_usb_if invalido: use auto o un dongle wlx de 12 digitos hex", 400)
+		return
+	}
+	if in.SalidaAP == "" {
+		in.SalidaAP = "wifi"
+	}
+	if !config.ValidaSalidaAP(in.SalidaAP) {
+		ErrorResponse(w, "salida_ap desconocida: "+in.SalidaAP+" (use wifi, wifi_eth o eth)", 400)
+		return
+	}
+	// Un solo puerto Ethernet: si end0 es la entrada de Internet, no puede
+	// ser ademas el AP cableado.
+	if in.UplinkTipo == "ethernet" && in.SalidaAP != "wifi" {
+		ErrorResponse(w, "con uplink_tipo=ethernet, end0 es la entrada de Internet: salida_ap debe ser wifi", 400)
 		return
 	}
 
@@ -120,13 +158,21 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prevModo, prevBanda, prevCanal := m["modo"], m["banda"], m["canal"]
-	if prevModo == in.Modo && prevBanda == in.Banda && prevCanal == canal {
-		JsonResp(w, map[string]any{"status": "sin_cambios", "modo": in.Modo, "banda": in.Banda, "canal": canal})
+	prevTipo, prevUSB, prevSalida := m["uplink_tipo"], m["uplink_usb_if"], m["salida_ap"]
+	if prevModo == in.Modo && prevBanda == in.Banda && prevCanal == canal &&
+		prevTipo == in.UplinkTipo && prevUSB == in.UplinkUSBIf && prevSalida == in.SalidaAP {
+		JsonResp(w, map[string]any{
+			"status": "sin_cambios", "modo": in.Modo, "banda": in.Banda, "canal": canal,
+			"uplink_tipo": in.UplinkTipo, "uplink_usb_if": in.UplinkUSBIf, "salida_ap": in.SalidaAP,
+		})
 		return
 	}
 	m["modo"] = in.Modo
 	m["banda"] = in.Banda
 	m["canal"] = canal
+	m["uplink_tipo"] = in.UplinkTipo
+	m["uplink_usb_if"] = in.UplinkUSBIf
+	m["salida_ap"] = in.SalidaAP
 	if err := config.EscribirModo(m); err != nil {
 		ErrorResponse(w, "no se puede escribir modo.conf: "+err.Error(), 500)
 		return
@@ -134,8 +180,12 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 
 	JsonResp(w, map[string]any{
 		"status": "aplicando", "modo": in.Modo, "banda": in.Banda, "canal": canal,
-		"anterior": map[string]string{"modo": prevModo, "banda": prevBanda, "canal": prevCanal},
-		"nota":     "La red se corta unos segundos mientras se reconfigura. Esta pagina permanecera disponible.",
+		"uplink_tipo": in.UplinkTipo, "uplink_usb_if": in.UplinkUSBIf, "salida_ap": in.SalidaAP,
+		"anterior": map[string]string{
+			"modo": prevModo, "banda": prevBanda, "canal": prevCanal,
+			"uplink_tipo": prevTipo, "uplink_usb_if": prevUSB, "salida_ap": prevSalida,
+		},
+		"nota": "La red se corta unos segundos mientras se reconfigura. Esta pagina permanecera disponible.",
 	})
 
 	service.ReiniciarRepeter()

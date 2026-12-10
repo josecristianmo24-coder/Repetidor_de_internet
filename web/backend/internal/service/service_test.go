@@ -250,3 +250,47 @@ func TestAPCalidadCapacidadConClientes(t *testing.T) {
 		t.Errorf("por_usuario_mbps = %v, esperado 10", c["por_usuario_mbps"])
 	}
 }
+
+// El uplink Ethernet no tiene SSID: si se evaluara como WiFi quedaria siempre
+// "sin conexion" aunque haya cable e IP.
+func TestUplinkOKPorMedio(t *testing.T) {
+	casos := []struct {
+		nombre, medio, ssid string
+		carrier             bool
+		ip                  string
+		ok                  bool
+	}{
+		{"wifi asociado", "usb", "ARRIS-72F2", false, "192.168.0.5", true},
+		{"wifi sin ssid", "usb", "", false, "", false},
+		{"ethernet con carrier e ip", "ethernet", "", true, "192.168.0.5", true},
+		{"ethernet sin carrier", "ethernet", "", false, "192.168.0.5", false},
+		{"ethernet sin ip", "ethernet", "", true, "", false},
+	}
+	for _, c := range casos {
+		if got := UplinkOK(c.medio, c.ssid, c.carrier, c.ip); got != c.ok {
+			t.Errorf("%s: UplinkOK = %v, esperado %v", c.nombre, got, c.ok)
+		}
+	}
+}
+
+// En salida_ap=eth no hay hostapd: el AP se evalúa por la IP del puerto cableado.
+func TestAPActivoPorSalida(t *testing.T) {
+	casos := []struct {
+		nombre   string
+		salida   string
+		hostapd  bool
+		ethIP    string
+		esperado bool
+	}{
+		{"eth con IP", "eth", false, "10.42.1.1/24", true},
+		{"eth sin IP", "eth", false, "", false},
+		{"wifi con hostapd", "wifi", true, "", true},
+		{"wifi sin hostapd", "wifi", false, "", false},
+		{"wifi_eth con hostapd", "wifi_eth", true, "", true},
+	}
+	for _, c := range casos {
+		if got := APActivo(c.salida, c.hostapd, c.ethIP); got != c.esperado {
+			t.Errorf("%s: APActivo = %v, esperado %v", c.nombre, got, c.esperado)
+		}
+	}
+}

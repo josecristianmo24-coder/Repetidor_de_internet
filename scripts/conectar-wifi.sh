@@ -26,46 +26,63 @@ aviso() { log "AVISO: $*"; }
 kv() { sed -n "s/^[[:space:]]*$2=\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*$/\1/p" "$1" 2>/dev/null | head -n1; }
 # uplink_if acepta un dongle wlx+12 hex o el puerto cableado end0 (M1).
 es_wlx() { [[ "$1" =~ ^wlx[0-9a-fA-F]{12}$ ]]; }
-es_uplink() { es_wlx "$1" || [ "$1" = "end0" ]; }
 es_end0() { [ "$1" = "end0" ]; }
 
 modo="mismo_ssid"
-[ -f "$MODOCFG" ] && modo="$(kv "$MODOCFG" modo)"
+uplink_tipo="usb"
+uplink_usb_if="auto"
+salida_ap="wifi"
+if [ -f "$MODOCFG" ]; then
+  modo="$(kv "$MODOCFG" modo)"
+  uplink_tipo="$(kv "$MODOCFG" uplink_tipo)"
+  uplink_usb_if="$(kv "$MODOCFG" uplink_usb_if)"
+  salida_ap="$(kv "$MODOCFG" salida_ap)"
+fi
 [ -n "${modo:-}" ] || modo="mismo_ssid"
+case "$uplink_tipo" in ethernet) ;; *) uplink_tipo="usb" ;; esac
+es_wlx "${uplink_usb_if:-}" || uplink_usb_if="auto"
+case "$salida_ap" in wifi|wifi_eth|eth) ;; *) salida_ap="wifi" ;; esac
+# Un solo puerto Ethernet: si el cable es la entrada, no puede ser el AP.
+[ "$uplink_tipo" = "ethernet" ] && salida_ap="wifi"
 
 case "$modo" in
   mismo_ssid|ssid_indep) ;;
   *) aviso "modo invalido '$modo'; uso mismo_ssid. (El AP igual va a quedar arriba.)"; modo="mismo_ssid" ;;
 esac
 
-# Interfaz de subida: uplink_if en modo.conf lo fija (dongle wlx o end0);
-# si no, auto-detecta. El cable gana si tiene link (LOWER_UP), porque no sufre
-# interferencia RF; si no hay cable, se usan los dongles WiFi como siempre.
-# El dongle USB tarda en enumerar al arrancar (MSC -> eject de udev -> modo
-# WiFi), asi que se espera hasta 15 s a que exista alguna interfaz candidata.
+# Interfaz de subida segun uplink_tipo:
+#   ethernet -> end0 (unico puerto cableado)
+#   usb      -> uplink_usb_if fijo si existe; si no, uplink_if legacy wlx;
+#               si no, autodeteccion de dongles. El dongle USB tarda en
+#               enumerar al arrancar (MSC -> eject de udev -> modo WiFi),
+#               asi que se espera hasta 15 s.
 # Ver docs/05, hallazgos 18 y 21.
-uplink_if=""
-[ -f "$MODOCFG" ] && uplink_if="$(kv "$MODOCFG" uplink_if)"
-if ! es_uplink "${uplink_if:-}"; then
-  [ -n "${uplink_if:-}" ] && aviso "uplink_if '$uplink_if' no es valido; auto-detecto."
-  uplink_if=""
-fi
-if [ -n "$uplink_if" ] && es_end0 "$uplink_if" && ! ip link show end0 2>/dev/null | grep -q LOWER_UP; then
-  aviso "uplink_if=end0 pero sin link fisico; auto-detecto WiFi."
-  uplink_if=""
-fi
-if [ -z "${uplink_if:-}" ]; then
-  for _i in $(seq 1 15); do
-    ip link show end0 2>/dev/null | grep -q LOWER_UP && { uplink_if="end0"; break; }
-    for cand in wlxc83a35ae2b24 wlx000c43af05e7; do
-      ip link show "$cand" >/dev/null 2>&1 && { uplink_if="$cand"; break 2; }
+if [ "$uplink_tipo" = "ethernet" ]; then
+  IFACE="end0"
+else
+  IFACE=""
+  if es_wlx "${uplink_usb_if:-}"; then
+    if ip link show "$uplink_usb_if" >/dev/null 2>&1; then
+      IFACE="$uplink_usb_if"
+    else
+      aviso "uplink_usb_if '$uplink_usb_if' no existe; auto-detecto."
+    fi
+  fi
+  legacy_up="$(kv "$MODOCFG" uplink_if)"
+  if [ -z "$IFACE" ] && es_wlx "${legacy_up:-}" && ip link show "$legacy_up" >/dev/null 2>&1; then
+    IFACE="$legacy_up"
+  fi
+  if [ -z "$IFACE" ]; then
+    for _i in $(seq 1 15); do
+      for cand in wlxc83a35ae2b24 wlx000c43af05e7; do
+        ip link show "$cand" >/dev/null 2>&1 && { IFACE="$cand"; break 2; }
+      done
+      sleep 1
     done
-    sleep 1
-  done
+  fi
+  : "${IFACE:=wlx000c43af05e7}"
 fi
-: "${uplink_if:=wlx000c43af05e7}"
-IFACE="$uplink_if"
-log "interfaz de subida: $IFACE"
+log "interfaz de subida: $IFACE (uplink_tipo=$uplink_tipo salida_ap=$salida_ap)"
 
 # NO fijar regdomain con "iw reg set" aqui. MX en la regdb de este kernel
 # dejo el AP Unisoc a 17 dBm (US/default eran 23) y cualquier cambio de reg
@@ -73,15 +90,25 @@ log "interfaz de subida: $IFACE"
 # Ver docs/05, hallazgo 20.
 
 if es_end0 "$IFACE"; then
-  # Cable: no hay wpa_supplicant ni asociacion; networkd le pone IP estatica
-  # 192.168.1.50/24 (20-wired.network), que sirve para el banco pero no para
-  # cualquier red. Se limpia y se pide IP por DHCP al router que este ahi.
+  # Cable: no hay wpa_supplicant ni asociacion (20-wired.network tiene
+  # DHCP=no). Se cortan las instancias WiFi y sus DHCP, y cualquier dhclient
+  # duplicado en end0 antes de pedir IP al router que este conectado.
   pkill -f "wpa_supplicant -B -i wl" 2>/dev/null
-  ip link set $IFACE up 2>/dev/null
-  ip addr flush dev $IFACE 2>/dev/null
-  log "uplink por cable: solicitando DHCP en $IFACE"
-  pkill -f "dhclient -v $IFACE" 2>/dev/null
-  dhclient -v $IFACE 2>&1 | tail -1
+  pkill -f "dhclient.*wlx" 2>/dev/null
+  ip link set end0 up 2>/dev/null
+  # Si end0 habia quedado como AP cableado, su IP estatica se va.
+  ip addr del 10.42.1.1/24 dev end0 2>/dev/null
+  pkill -f "dhclient.*end0" 2>/dev/null
+  sleep 1
+  ip addr flush dev end0 2>/dev/null
+  # Sin cable no tiene sentido esperar 60 s a un DHCP que no va a responder:
+  # el AP de configuracion debe subir de inmediato.
+  if [ "$(cat /sys/class/net/end0/carrier 2>/dev/null)" != "1" ]; then
+    aviso "end0 sin carrier (cable desconectado); no pido DHCP. El AP queda arriba."
+    exit 0
+  fi
+  log "uplink por cable: solicitando DHCP en end0"
+  dhclient -v end0 2>&1 | tail -1
   IP=""
   for i in $(seq 1 30); do
     IP=$(ip -4 addr show $IFACE 2>/dev/null | grep -oP "inet \K[0-9.]+")
@@ -98,6 +125,11 @@ if es_end0 "$IFACE"; then
   resolvectl default-route $IFACE true 2>/dev/null
   exit 0
 fi
+
+# Uplink USB: end0 no es la entrada. Se corta cualquier DHCP suyo; si va a
+# ser AP cableado (salida_ap != wifi), iniciar-hotspot.sh le pone 10.42.1.1.
+pkill -f "dhclient.*end0" 2>/dev/null
+ip addr flush dev end0 2>/dev/null
 
 pkill -f "wpa_supplicant -B -i $IFACE" 2>/dev/null
 sleep 1

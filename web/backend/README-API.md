@@ -183,7 +183,7 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 | --- | --- | --- |
 | `GET` | `/api/modo` | Configuración y opciones posibles. |
 | `POST` | `/api/modo-indep` | Cambia SSID/clave del modo independiente. Body `{"ssid":"...","pass":"..."}`. `pass` vacio mantiene la clave ya guardada (solo cambia el SSID). La clave no se expone nunca en `GET`. |
-| `POST` | `/api/modo` | Aplica modo, banda y canal. Body `{"modo":"mismo_ssid|ssid_indep","banda":"5g|24g","canal":"36"}`. `canal` vacío u omitido conserva el actual si sirve para la banda nueva; si no, usa el default de la banda. |
+| `POST` | `/api/modo` | Aplica modo, banda, canal, uplink y salida AP. Body `{"modo":"mismo_ssid|ssid_indep","banda":"5g|24g","canal":"36","uplink_tipo":"usb|ethernet","uplink_usb_if":"auto|wlx...","salida_ap":"wifi|wifi_eth|eth"}`. `canal` vacío u omitido conserva el actual si sirve para la banda nueva; si no, usa el default de la banda. |
 
 `GET /api/modo` devuelve:
 
@@ -191,6 +191,9 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 {
   "modo":"mismo_ssid","banda":"5g","canal":"36",
   "canales":{"5g":["36","40","44","48","149","153","157","161","165"],"24g":["1","6","11"]},
+  "uplink_tipo":"usb","uplink_usb_if":"auto","salida_ap":"wifi",
+  "eth":{"interfaz":"end0","carrier":false,"operstate":"down","ip":""},
+  "usb_adaptadores":[{"interfaz":"wlxc83a35ae2b24","estado":"up","ip":"192.168.0.19/24"}],
   "modos":[{"id":"mismo_ssid","nombre":"...","desc":"..."},{"id":"ssid_indep","nombre":"...","desc":"..."}],
   "bandas":[{"id":"5g","nombre":"..."},{"id":"24g","nombre":"..."}],
   "ssid_indep":"Repeater","pass_indep_cargada":true,
@@ -221,6 +224,22 @@ Canales válidos (lista blanca de `config.CanalesPorBanda`, la misma que aplica
 - Rechaza bandas inexistentes (`6g`) con `400`.
 - Rechaza canales no numéricos, de otra banda, deshabilitados o DFS con `400`
   (el error incluye la lista válida de la banda).
+
+Uplink y salida AP (`uplink_tipo`, `uplink_usb_if`, `salida_ap`):
+
+- `uplink_tipo`: `usb` (default) o `ethernet`. Con `ethernet`, la subida es
+  `end0` y `salida_ap` **debe** ser `wifi`: el único puerto Ethernet no puede
+  ser entrada y AP a la vez (`400` en cualquier otra combinación).
+- `uplink_usb_if`: `auto` (default) o un dongle `wlx` + 12 hex. Otro valor da
+  `400`.
+- `salida_ap`: `wifi` (default), `wifi_eth` (AP Wi-Fi en `wlan0` +
+  AP cableado en `end0` con `10.42.1.1/24`) o `eth` (solo AP cableado, sin
+  `hostapd`). Valor desconocido da `400`.
+- `eth` y `usb_adaptadores` en el GET son lecturas en vivo: cable
+  (`carrier`) e IPv4 de `end0`, y los dongles USB presentes. El AIC tarda en
+  enumerar al arrancar, así que la lista puede venir vacía.
+- En `/api/status`, `uplink.medio` es `usb` o `ethernet`; con cable,
+  `salud.uplink` se decide por `carrier` + IPv4, no por SSID.
 
 ## Terminal de solo lectura
 

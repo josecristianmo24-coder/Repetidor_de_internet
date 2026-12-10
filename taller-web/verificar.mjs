@@ -98,7 +98,7 @@ function el(id, cls) {
   return e;
 }
 // radios: parentElement es la etiqueta <label>
-['mMismo', 'mIndep', 'b5g', 'b24g'].forEach(id => { el(id).parentElement = el(id + '_label', '') });
+['mMismo', 'mIndep', 'b5g', 'b24g', 'uUsb', 'uEth', 'sWifi', 'sWifiEth', 'sEth'].forEach(id => { el(id).parentElement = el(id + '_label', '') });
 
 const navs = [...html.matchAll(/<a data-v="(\w+)"([^>]*)>/g)].map(m => {
   const a = el('nav_' + m[1], claseDe(m[2]));
@@ -228,6 +228,11 @@ try {
   ok(el('reg').textContent.length > 5, 'registro pintado (' + el('reg').textContent.length + ' caracteres)');
   ok(el('mMismo').checked || el('mIndep').checked, 'radio de modo marcado');
   ok(el('b5g').checked || el('b24g').checked, 'radio de banda marcado');
+  ok(el('uUsb').checked && !el('uEth').checked, 'uplink por defecto: Adaptador USB');
+  ok(el('sWifi').checked, 'salida por defecto: solo Wi-Fi AP');
+  ok(el('uUsbIf').innerHTML.includes('value="auto"') && el('uUsbIf').innerHTML.includes('wlxc83a35ae2b24'),
+    'selector de dongle con auto y los USB detectados');
+  ok(el('ethEstado').textContent.includes('Sin cable'), 'estado del cable pintado: ' + el('ethEstado').textContent);
   ok(el('mMismo').checked ? el('mMismo').parentElement.classList.contains('on') : el('mIndep').parentElement.classList.contains('on'), 'etiqueta de modo resaltada');
   ok(el('aplicar').disabled === true, 'Aplicar deshabilitado sin cambios');
   ok(el('notaCambio').textContent === 'Configuración aplicada', 'nota: ' + el('notaCambio').textContent);
@@ -299,6 +304,21 @@ try {
   el('bCanal').onchange();
   ok(el('aplicar').disabled === true, 'volver al canal vigente deshabilita Aplicar');
 
+  // ---- uplink y rol del puerto Ethernet: combinaciones incompatibles
+  el('uEth').checked = true; el('uUsb').checked = false; el('uEth').onchange();
+  ok(el('sWifiEth').disabled && el('sEth').disabled,
+    'con uplink Ethernet se deshabilitan las salidas cableadas');
+  ok(el('sWifi').checked, 'con uplink Ethernet la salida queda en Wi-Fi');
+  ok(el('uUsbIf').disabled, 'con uplink Ethernet el selector de dongle se deshabilita');
+  el('uUsb').checked = true; el('uEth').checked = false; el('uUsb').onchange();
+  ok(!el('sWifiEth').disabled && !el('sEth').disabled,
+    'con uplink USB se habilitan las salidas cableadas');
+  el('sWifiEth').checked = true; el('sWifi').checked = false; el('sEth').checked = false;
+  el('sWifiEth').onchange();
+  ok(el('aplicar').disabled === false, 'cambiar el rol Ethernet habilita Aplicar');
+  el('sWifi').checked = true; el('sWifiEth').checked = false; el('sWifi').onchange();
+  ok(el('aplicar').disabled === true, 'volver a la salida vigente deshabilita Aplicar');
+
   el('verClave').onclick();
   ok(el('iPass').type === 'text' && el('verClave').textContent === 'Ocultar', 'verClave muestra la clave');
   el('verClave').onclick();
@@ -357,12 +377,16 @@ try {
   // un temporizador de espera() pendiente; el proceso termina justo despues.
   el('bCanal').value = '40';
   el('bCanal').onchange();
+  el('sWifiEth').checked = true; el('sWifi').checked = false; el('sEth').checked = false;
+  el('sWifiEth').onchange();
   await el('aplicar').onclick();
   await espera(200);
   const envio = peticiones.filter(p => p.url.includes('/api/modo')).pop();
   ok(!!envio, 'POST /api/modo enviado al aplicar el canal');
   ok(envio && envio.cuerpo.includes('"canal":"40"'),
     'el POST incluye el canal elegido: ' + (envio && envio.cuerpo));
+  ok(envio && envio.cuerpo.includes('"uplink_tipo":"usb"') && envio.cuerpo.includes('"salida_ap":"wifi_eth"'),
+    'el POST incluye uplink y salida AP: ' + (envio && envio.cuerpo));
 
   // ---------------------------------------------------------- informe
   ok(rechazos.length === 0, 'sin promesas rechazadas' + (rechazos.length ? ': ' + rechazos.map(e => e && e.message).join(' | ') : ''));

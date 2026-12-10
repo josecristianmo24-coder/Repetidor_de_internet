@@ -180,6 +180,65 @@ func InfoIf(iface string) map[string]any {
 	return m
 }
 
+// InfoEthernet lee el puerto cableado end0 sin depender de iw: carrier,
+// operstate e IPv4. carrier puede no leerse si la interfaz esta abajo.
+func InfoEthernet() map[string]any {
+	m := map[string]any{"interfaz": config.IfEthernet, "carrier": false, "operstate": "", "ip": ""}
+	if b, err := os.ReadFile("/sys/class/net/" + config.IfEthernet + "/carrier"); err == nil {
+		m["carrier"] = strings.TrimSpace(string(b)) == "1"
+	}
+	if b, err := os.ReadFile("/sys/class/net/" + config.IfEthernet + "/operstate"); err == nil {
+		m["operstate"] = strings.TrimSpace(string(b))
+	}
+	if ip := Run(fmt.Sprintf("ip -4 addr show dev %s 2>/dev/null | awk '/inet /{print $2; exit}'", config.IfEthernet), 6); ip != "" {
+		m["ip"] = ip
+	}
+	return m
+}
+
+// AdaptadoresUSB enumera los dongles wlx* presentes. El AIC tarda en
+// enumerar al arrancar, asi que la lista puede venir vacia.
+func AdaptadoresUSB() []map[string]any {
+	out := []map[string]any{}
+	ents, err := os.ReadDir("/sys/class/net")
+	if err != nil {
+		return out
+	}
+	for _, e := range ents {
+		n := e.Name()
+		if !strings.HasPrefix(n, "wlx") {
+			continue
+		}
+		item := map[string]any{"interfaz": n, "estado": "abajo", "ip": ""}
+		if b, err := os.ReadFile("/sys/class/net/" + n + "/operstate"); err == nil {
+			item["estado"] = strings.TrimSpace(string(b))
+		}
+		if ip := Run(fmt.Sprintf("ip -4 addr show dev %s 2>/dev/null | awk '/inet /{print $2; exit}'", n), 6); ip != "" {
+			item["ip"] = ip
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+// UplinkOK decide si la subida esta sana segun el medio. En Ethernet no hay
+// SSID: mandan carrier e IPv4. En Wi-Fi, la asociacion (SSID).
+func UplinkOK(medio, ssid string, carrier bool, ip string) bool {
+	if medio == "ethernet" {
+		return carrier && ip != ""
+	}
+	return ssid != ""
+}
+
+// APActivo decide si el AP esta arriba segun la salida configurada: en eth no
+// hay hostapd, manda la IP 10.42.1.1 del AP cableado.
+func APActivo(salidaAP string, hostapd bool, ethIP string) bool {
+	if salidaAP == "eth" {
+		return strings.Contains(ethIP, "10.42.1.1")
+	}
+	return hostapd
+}
+
 // ParseEstaciones extrae las estaciones de la salida de iw station dump.
 // La linea "Station aa:..:ff (on wlan0)" solo aporta la MAC; lo demas se
 // ignora y las MAC invalidas no entran (M3).
@@ -319,12 +378,19 @@ func Clientes() []map[string]string {
 	ests := Estaciones()
 	ls := Leases()
 	var vecinos []map[string]string
-	for _, ln := range strings.Split(Run("ip neigh show dev "+config.IfAP+" 2>/dev/null", 8), "\n") {
-		f := strings.Fields(ln)
-		if len(f) < 4 || !strings.Contains(ln, " lladdr ") {
-			continue
+	ifaces := []string{config.IfAP}
+	switch config.LeerModo()["salida_ap"] {
+	case "wifi_eth", "eth":
+		ifaces = append(ifaces, config.IfEthernet)
+	}
+	for _, iface := range ifaces {
+		for _, ln := range strings.Split(Run("ip neigh show dev "+iface+" 2>/dev/null", 8), "\n") {
+			f := strings.Fields(ln)
+			if len(f) < 4 || !strings.Contains(ln, " lladdr ") {
+				continue
+			}
+			vecinos = append(vecinos, map[string]string{"mac": f[2], "ip": f[0]})
 		}
-		vecinos = append(vecinos, map[string]string{"mac": f[2], "ip": f[0]})
 	}
 	return ArmarClientes(ests, ls, vecinos)
 }
@@ -341,8 +407,23 @@ func SeguridadAP(conf map[string]string) string {
 	return "WPA" + v + "/PSK"
 }
 
-// InfoAP obtiene info del AP leyendo hostapd.conf
+// InfoAP obtiene info del AP leyendo hostapd.conf. En salida_ap=eth no hay
+// hostapd: el AP es end0 y se lee su IP.
 func InfoAP() map[string]any {
+	modo := config.LeerModo()
+	if modo["salida_ap"] == "eth" {
+		e := InfoEthernet()
+		ip, _ := e["ip"].(string)
+		estado := "abajo"
+		if ip != "" {
+			estado = "arriba"
+		}
+		return map[string]any{
+			"interfaz": config.IfEthernet, "ip": ip, "mac": "", "subnet": "",
+			"estado": estado, "ssid": "Ethernet", "bssid": "", "senal": "",
+			"canal": 0, "frecuencia": "", "banda": "Ethernet", "seguridad": "cable",
+		}
+	}
 	m := InfoIf(config.IfAP)
 	conf := config.LeerKV("/opt/orangepi-repeter/configs/hostapd.conf")
 	if v, ok := conf["ssid"]; ok {
@@ -374,6 +455,11 @@ func InfoAP() map[string]any {
 			m["frecuencia"] = fmt.Sprintf("%d MHz", f)
 		}
 	}
+	if modo["salida_ap"] == "wifi_eth" {
+		if ip, _ := InfoEthernet()["ip"].(string); ip != "" {
+			m["ip_eth"] = ip
+		}
+	}
 	return m
 }
 
@@ -402,7 +488,14 @@ func atoi(s string) int {
 
 // Estado obtiene el estado completo del sistema
 func Estado() map[string]any {
+	modo := config.LeerModo()
 	sub := InfoIf(config.IfSubida())
+	sub["medio"] = "usb"
+	eth := InfoEthernet()
+	if modo["uplink_tipo"] == "ethernet" {
+		sub["medio"] = "ethernet"
+		sub["carrier"] = eth["carrier"]
+	}
 	ap := InfoAP()
 
 	if gw := Run("ip route show default 2>/dev/null | awk 'NR==1{print $3}'", 6); gw != "" {
@@ -411,16 +504,23 @@ func Estado() map[string]any {
 		sub["gateway"] = ""
 	}
 
-	modo := config.LeerModo()
 	modoActual := modo["modo"]
 	banda := modo["banda"]
+	subred := modo["ap_subnet"] + ".0/24"
+	switch modo["salida_ap"] {
+	case "eth":
+		subred = "10.42.1.0/24"
+	case "wifi_eth":
+		subred = modo["ap_subnet"] + ".0/24 + 10.42.1.0/24"
+	}
 
 	est := map[string]any{
 		"uplink":          sub,
 		"ap":              ap,
+		"ethernet":        eth,
 		"modo":            modoActual,
 		"banda":           banda,
-		"subred_clientes": modo["ap_subnet"] + ".0/24",
+		"subred_clientes": subred,
 		"sistema": map[string]string{
 			"uptime":   Run("uptime -p 2>/dev/null | sed 's/^up //'", 6),
 			"cpu":      strings.TrimSpace(Run("top -bn1 | grep '%Cpu' | awk '{print $2\"% user, \"$4\"% sys\"}'", 10)),
@@ -432,10 +532,16 @@ func Estado() map[string]any {
 		},
 	}
 
+	medio, _ := sub["medio"].(string)
+	ssid, _ := sub["ssid"].(string)
+	ipSub, _ := sub["ip"].(string)
+	carrier, _ := eth["carrier"].(bool)
+	ethIP, _ := eth["ip"].(string)
+	hostapdOK := RunOK("pgrep -f 'hostapd .*hostapd.conf' >/dev/null", 6)
 	salud := map[string]any{
-		"uplink":   sub["ssid"] != "",
+		"uplink":   UplinkOK(medio, ssid, carrier, ipSub),
 		"internet": RunOK("ping -c1 -W4 8.8.8.8 >/dev/null 2>&1", 8),
-		"ap":       RunOK("pgrep -f 'hostapd .*hostapd.conf' >/dev/null", 6),
+		"ap":       APActivo(modo["salida_ap"], hostapdOK, ethIP),
 		"dnsmasq":  RunOK("pgrep -x dnsmasq >/dev/null", 6),
 		"dhcp":     RunOK("ss -lun 2>/dev/null | grep -q ':67 '", 6),
 		"dns":      RunOK("ss -lun 2>/dev/null | grep -q ':53 '", 6),
@@ -662,6 +768,12 @@ func Diagnostico(salud map[string]any, sub, ap map[string]any, conec int) map[st
 		}
 		dirs = append(dirs, map[string]string{"url": "http://" + ip + ":8080", "nota": nota})
 	}
+	if ip := str(ap, "ip_eth"); ip != "" && salud["ap"] == true {
+		if i := strings.IndexByte(ip, '/'); i > 0 {
+			ip = ip[:i]
+		}
+		dirs = append(dirs, map[string]string{"url": "http://" + ip + ":8080", "nota": "Desde la red Ethernet del punto de acceso"})
+	}
 	if dirs == nil {
 		dirs = []map[string]string{}
 	}
@@ -707,6 +819,19 @@ func diagnosticoServicioDetenido(sub, ap map[string]any, dirs []map[string]strin
 }
 
 func diagnosticoAPCaido(sub, ap map[string]any, dirs []map[string]string, upSSID string) map[string]any {
+	if config.LeerModo()["salida_ap"] == "eth" {
+		return map[string]any{
+			"motivo":      "ap_caido",
+			"titulo":      "El AP Ethernet no tiene direccion",
+			"detalle":     "end0 no tiene 10.42.1.1/24: el servicio del repetidor no alcanzo a configurar el AP cableado.",
+			"direcciones": []map[string]string{},
+			"pasos": []string{
+				"Espere unos segundos: el servicio del repetidor se reinicia solo.",
+				"Pulse Reiniciar en la seccion Sistema de esta misma pagina (apartado Mantenimiento).",
+				"Conecte un cable a end0 y a un equipo para administrar la placa desde http://10.42.1.1:8080.",
+			},
+		}
+	}
 	return map[string]any{
 		"motivo":      "ap_caido",
 		"titulo":      "El punto de acceso esta detenido",
@@ -722,6 +847,24 @@ func diagnosticoAPCaido(sub, ap map[string]any, dirs []map[string]string, upSSID
 }
 
 func diagnosticoSinAsociacion(sub, ap map[string]any, dirs []map[string]string, upSSID string) map[string]any {
+	if medio, _ := sub["medio"].(string); medio == "ethernet" {
+		detalle := "La placa no tiene enlace por cable con el router (end0 sin carrier) o no consiguio direccion DHCP. Se intentara de nuevo cada 15 segundos."
+		if carrier, _ := sub["carrier"].(bool); carrier {
+			detalle = "El cable esta conectado, pero end0 no consiguio direccion IP del router por DHCP. Se intentara de nuevo cada 15 segundos."
+		}
+		return map[string]any{
+			"motivo":      "sin_asociacion",
+			"titulo":      "Sin conexion por cable al router",
+			"detalle":     detalle,
+			"direcciones": []map[string]string{},
+			"pasos": []string{
+				"Compruebe que el cable Ethernet va del router a la placa y que el router esta encendido.",
+				"Confirme que el router entrega direcciones DHCP por ese puerto.",
+				"Pulse Reiniciar en la seccion Sistema (apartado Mantenimiento) para reintentar.",
+				"Mientras tanto, la red del punto de acceso sigue disponible.",
+			},
+		}
+	}
 	detalle := "La placa esta encendida y su red wifi funciona, pero no encuentra ninguna red del router a la que conectarse. Se intentara de nuevo cada 15 segundos."
 	if upSSID != "" {
 		detalle = "La placa esta encendida y su red wifi funciona, pero no logra conectarse con el router \"" + upSSID + "\". Se intentara de nuevo cada 15 segundos."
@@ -771,11 +914,18 @@ func diagnosticoSinDNS(sub, ap map[string]any, dirs []map[string]string, upSSID 
 }
 
 func diagnosticoOK(sub, ap map[string]any, dirs []map[string]string, upSSID string, conec int) map[string]any {
-	det := "La placa se conecta al router, tiene salida a Internet y emite su red wifi sin clientes conectados por ahora."
+	medio := "wifi"
+	switch config.LeerModo()["salida_ap"] {
+	case "eth":
+		medio = "cable Ethernet"
+	case "wifi_eth":
+		medio = "wifi y cable Ethernet"
+	}
+	det := "La placa se conecta al router, tiene salida a Internet y sirve la red por " + medio + " sin clientes conectados por ahora."
 	if conec == 1 {
-		det = "La placa se conecta al router, tiene salida a Internet y emite su red wifi con 1 cliente conectado."
+		det = "La placa se conecta al router, tiene salida a Internet y sirve la red por " + medio + " con 1 cliente conectado."
 	} else if conec > 1 {
-		det = fmt.Sprintf("La placa se conecta al router, tiene salida a Internet y emite su red wifi con %d clientes conectados.", conec)
+		det = fmt.Sprintf("La placa se conecta al router, tiene salida a Internet y sirve la red por %s con %d clientes conectados.", medio, conec)
 	}
 	return map[string]any{
 		"motivo":      "ok",

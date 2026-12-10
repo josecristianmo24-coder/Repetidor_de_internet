@@ -51,25 +51,35 @@ if [ -f "$MODOCFG" ]; then
   ap_ip="$(kv "$MODOCFG" ap_ip)"
   ap_lease="$(kv "$MODOCFG" ap_lease)"
   uplink_if="$(kv "$MODOCFG" uplink_if)"
+  uplink_tipo="$(kv "$MODOCFG" uplink_tipo)"
+  uplink_usb_if="$(kv "$MODOCFG" uplink_usb_if)"
+  salida_ap="$(kv "$MODOCFG" salida_ap)"
 else
   aviso "falta $MODOCFG; sigo con defaults (modo configuracion)"
 fi
 
-# Interfaz de subida: uplink_if en modo.conf lo fija (solo si el nombre es
-# valido, M1); si no, auto-detecta (dongle Steren primero, luego el RT3070).
+# Interfaz de subida segun uplink_tipo:
+#   ethernet -> end0 (unico puerto cableado)
+#   usb      -> uplink_usb_if fijo si existe; si no, autodeteccion de dongles
 # Sin ninguna, queda el default RT3070: el chequeo de subida de mas abajo
 # falla y el AP sigue en modo configuracion sin NAT. Ver docs/05, hallazgo 18.
-if ! es_wlx "${uplink_if:-}"; then
-  [ -n "${uplink_if:-}" ] && aviso "uplink_if '$uplink_if' no es un dongle wlx valido; auto-detecto."
-  uplink_if=""
+if [ "$uplink_tipo" = "ethernet" ]; then
+  UPLINK_IF="end0"
+else
+  UPLINK_IF=""
+  if es_wlx "${uplink_usb_if:-}" && ip link show "$uplink_usb_if" >/dev/null 2>&1; then
+    UPLINK_IF="$uplink_usb_if"
+  fi
+  if [ -z "$UPLINK_IF" ] && es_wlx "${uplink_if:-}" && ip link show "$uplink_if" >/dev/null 2>&1; then
+    UPLINK_IF="$uplink_if"
+  fi
+  if [ -z "$UPLINK_IF" ]; then
+    for cand in wlxc83a35ae2b24 wlx000c43af05e7; do
+      ip link show "$cand" >/dev/null 2>&1 && { UPLINK_IF="$cand"; break; }
+    done
+  fi
+  : "${UPLINK_IF:=wlx000c43af05e7}"
 fi
-if [ -z "${uplink_if:-}" ]; then
-  for cand in wlxc83a35ae2b24 wlx000c43af05e7; do
-    ip link show "$cand" >/dev/null 2>&1 && { uplink_if="$cand"; break; }
-  done
-fi
-: "${uplink_if:=wlx000c43af05e7}"
-UPLINK_IF="$uplink_if"
 
 : "${modo:=mismo_ssid}"
 : "${banda:=5g}"
@@ -80,6 +90,9 @@ UPLINK_IF="$uplink_if"
 : "${ap_rango_fin:=254}"
 : "${ap_ip:=10.42.0.1}"
 : "${ap_lease:=12h}"
+: "${uplink_tipo:=usb}"
+: "${uplink_usb_if:=auto}"
+: "${salida_ap:=wifi}"
 
 NETRUN="/run/systemd/network/30-ap-wlan0.network"
 mkdir -p /run/systemd/network
@@ -89,7 +102,7 @@ TMPNET="$NETRUN.tmp"
   echo "Name=$AP_IF"
   echo
   echo "[Network]"
-  echo "Address=$ap_ip/24"
+  [ "$AP_WIFI" = 1 ] && echo "Address=$ap_ip/24"
   echo "DHCP=no"
   echo "ConfigureWithoutCarrier=yes"
 } > "$TMPNET"
@@ -132,6 +145,25 @@ case "$banda:${canal:-}" in
     ;;
 esac
 
+# Salidas del AP. Un solo puerto Ethernet: si el cable es la entrada de
+# Internet, la unica salida posible es Wi-Fi.
+case "$salida_ap" in
+  wifi|wifi_eth|eth) ;;
+  *) aviso "salida_ap desconocida '$salida_ap'; uso wifi."; salida_ap="wifi" ;;
+esac
+[ "$uplink_tipo" = "ethernet" ] && salida_ap="wifi"
+AP_WIFI=0; AP_ETH=0
+case "$salida_ap" in
+  wifi)     AP_WIFI=1 ;;
+  wifi_eth) AP_WIFI=1; AP_ETH=1 ;;
+  eth)      AP_ETH=1 ;;
+esac
+AP_IP_WIFI="$ap_ip"
+AP_IP_ETH="10.42.1.1"
+AP_IFS=()
+[ "$AP_WIFI" = 1 ] && AP_IFS+=("$AP_IF")
+[ "$AP_ETH" = 1 ] && AP_IFS+=("end0")
+
 # ---------------------------------------------------------------- red de subida
 # El modo mismo_ssid repite el SSID del router, asi que el AP tiene que saber
 # cual es. Sale de la primera red de redes.conf.
@@ -155,7 +187,9 @@ case "$modo" in
     ;;
 esac
 
-[ ${#AP_PASS} -ge 8 ] || die "la clave del AP tiene menos de 8 caracteres"
+if [ "$AP_WIFI" = 1 ]; then
+  [ ${#AP_PASS} -ge 8 ] || die "la clave del AP tiene menos de 8 caracteres"
+fi
 
 if [ "$banda" = "5g" ]; then
   # Solo ieee80211ac. NO agregar vht_oper_chwidth=1 ni country_code: con el
@@ -198,14 +232,16 @@ sleep 1
 while read -r num; do
   [ -n "$num" ] && iptables -t nat -D POSTROUTING "$num" 2>/dev/null
 done < <(iptables -t nat -L POSTROUTING -n --line-numbers | awk '/MASQUERADE/ {print $1}' | sort -rn)
+PAT_IF=""
+for i in "${AP_IFS[@]}" "$UPLINK_IF"; do PAT_IF="${PAT_IF:+$PAT_IF|}${i}"; done
 while read -r num; do
   [ -n "$num" ] && iptables -D FORWARD "$num" 2>/dev/null
-done < <(iptables -L FORWARD -n --line-numbers | grep -E "$AP_IF|$UPLINK_IF" | awk '{print $1}' | sort -rn)
+done < <(iptables -L FORWARD -n --line-numbers | grep -E "$PAT_IF" | awk '{print $1}' | sort -rn)
 
 # --------------------------------------------------------------- hostapd.conf
-# Se genera siempre desde el modo, para que hostapd.conf nunca quede
-# desincronizado de modo.conf. A3: umask 077 + chmod 600: el archivo lleva la
+# Solo si hay AP Wi-Fi. A3: umask 077 + chmod 600: el archivo lleva la
 # wpa_passphrase del AP.
+if [ "$AP_WIFI" = 1 ]; then
 ( umask 077
 {
   echo "interface=$AP_IF"
@@ -231,19 +267,34 @@ done < <(iptables -L FORWARD -n --line-numbers | grep -E "$AP_IF|$UPLINK_IF" | a
 } > "$CONF/hostapd.conf" )
 chmod 600 "$CONF/hostapd.conf" 2>/dev/null
 log "hostapd.conf generado ($HW_MODE canal $CHANNEL)"
+else
+  log "salida_ap=$salida_ap: hostapd no se usa en wlan0"
+fi
 
-# El AP lleva IP propia en los dos modos con NAT.
-ip addr flush dev "$AP_IF" 2>/dev/null
-ip addr add "$ap_ip/24" dev "$AP_IF" 2>/dev/null
+# IP de cada salida activa. wlan0 solo si es AP Wi-Fi; end0 solo si es AP
+# cableado (nunca si es la subida: eso lo maneja conectar-wifi.sh).
+if [ "$AP_WIFI" = 1 ]; then
+  ip addr flush dev "$AP_IF" 2>/dev/null
+  ip addr add "$AP_IP_WIFI/24" dev "$AP_IF" 2>/dev/null
 
-hostapd -B "$CONF/hostapd.conf" >>"$LOG" 2>&1
-sleep 2
-pgrep -f "hostapd .*$CONF/hostapd.conf" >/dev/null || die "hostapd no arranco (ver $LOG)"
-log "hostapd OK en $AP_IF"
+  hostapd -B "$CONF/hostapd.conf" >>"$LOG" 2>&1
+  sleep 2
+  pgrep -f "hostapd .*$CONF/hostapd.conf" >/dev/null || die "hostapd no arranco (ver $LOG)"
+  log "hostapd OK en $AP_IF"
 
-ip link set "$AP_IF" up
-# M7: clientes del AP con power_save suman latencia al trafico repetido.
-sudo iw dev "$AP_IF" set power_save off 2>/dev/null
+  ip link set "$AP_IF" up
+  # M7: clientes del AP con power_save suman latencia al trafico repetido.
+  sudo iw dev "$AP_IF" set power_save off 2>/dev/null
+else
+  ip addr flush dev "$AP_IF" 2>/dev/null
+  log "salida_ap=eth: wlan0 sin IP de AP (hostapd detenido)"
+fi
+if [ "$AP_ETH" = 1 ]; then
+  ip link set end0 up 2>/dev/null
+  ip addr flush dev end0 2>/dev/null
+  ip addr add "$AP_IP_ETH/24" dev end0 2>/dev/null
+  log "Ethernet AP en end0 ($AP_IP_ETH/24)"
+fi
 
 # dnsmasq hace las dos cosas: DHCP y resolutor.
 #
@@ -255,18 +306,29 @@ sudo iw dev "$AP_IF" set power_save off 2>/dev/null
 # Ahora si escucha DNS en $ap_ip:53 y reenvia a los resolvers publicos. Con
 # no-resolv evita depender de /etc/resolv.conf, que apunta al stub local de
 # systemd-resolved (127.0.0.53) y no sirve para los clientes.
-cat > "$CONF/dnsmasq.conf" <<EOF
-interface=$AP_IF
-bind-dynamic
-port=53
-no-resolv
-server=8.8.8.8
-server=1.1.1.1
-cache-size=1000
-dhcp-range=$ap_subnet.$ap_rango_ini,$ap_subnet.$ap_rango_fin,$ap_lease
-dhcp-option=3,$ap_ip
-dhcp-option=6,$ap_ip
-EOF
+# Una instancia de dnsmasq sirve todas las salidas activas. Cada rango lleva
+# su tag y las opciones 3/6 (router y DNS) se aplican solo a los clientes de
+# ese rango, para que el AP cableado no anuncie la puerta de la red Wi-Fi.
+{
+  echo "bind-dynamic"
+  echo "port=53"
+  echo "no-resolv"
+  echo "server=8.8.8.8"
+  echo "server=1.1.1.1"
+  echo "cache-size=1000"
+  if [ "$AP_WIFI" = 1 ]; then
+    echo "interface=$AP_IF"
+    echo "dhcp-range=set:wifi,$ap_subnet.$ap_rango_ini,$ap_subnet.$ap_rango_fin,$ap_lease"
+    echo "dhcp-option=tag:wifi,3,$AP_IP_WIFI"
+    echo "dhcp-option=tag:wifi,6,$AP_IP_WIFI"
+  fi
+  if [ "$AP_ETH" = 1 ]; then
+    echo "interface=end0"
+    echo "dhcp-range=set:eth,10.42.1.10,10.42.1.254,$ap_lease"
+    echo "dhcp-option=tag:eth,3,$AP_IP_ETH"
+    echo "dhcp-option=tag:eth,6,$AP_IP_ETH"
+  fi
+} > "$CONF/dnsmasq.conf"
 dnsmasq -C "$CONF/dnsmasq.conf" >>"$LOG" 2>&1
 sleep 1
 pgrep -x dnsmasq >/dev/null || die "dnsmasq no arranco (ver $LOG)"
@@ -274,33 +336,43 @@ pgrep -x dnsmasq >/dev/null || die "dnsmasq no arranco (ver $LOG)"
 # El chequeo de vida no basta: hay que confirmar el socket de DNS, que es
 # justamente lo que faltaba. Sin esto el fallo se repite igual.
 ss -lun 2>/dev/null | grep -q ":53 " || die "dnsmasq no escucha DNS en $ap_ip:53 (ver $LOG)"
-log "dnsmasq OK: DHCP $ap_subnet.$ap_rango_ini-$ap_subnet.$ap_rango_fin y DNS en $ap_ip:53"
+msg_dns="dnsmasq OK:"
+[ "$AP_WIFI" = 1 ] && msg_dns="$msg_dns DHCP $ap_subnet.$ap_rango_ini-$ap_subnet.$ap_rango_fin / DNS $AP_IP_WIFI:53 en $AP_IF;"
+[ "$AP_ETH" = 1 ] && msg_dns="$msg_dns DHCP 10.42.1.10-254 / DNS $AP_IP_ETH:53 en end0;"
+log "$msg_dns"
 
 # ================================================================= MODO NAT
 # El NAT solo se arma si hay subida (wpa_supplicant vivo con IP). Sin red raiz,
 # el AP queda arriba en modo configuracion sin salida a internet: es justo lo
 # que permite entrar a la web y configurar la subida desde cualquier lugar.
 # En el proximo reinicio con subida, el NAT se arma solo.
-UPLINK_IP=""
-if pgrep -f "wpa_supplicant.*-i $UPLINK_IF" >/dev/null \
-   && sudo iw dev "$UPLINK_IF" link 2>/dev/null | grep -q '^Connected to'; then
-  UPLINK_IP=$(ip -4 addr show "$UPLINK_IF" 2>/dev/null | grep -oP 'inet \K[0-9.]+')
+UPLINK_IP=$(ip -4 addr show "$UPLINK_IF" 2>/dev/null | grep -oP 'inet \K[0-9.]+')
+SUBIDA_OK=0
+if [ "$UPLINK_IF" = "end0" ]; then
+  # Cable: no hay wpa_supplicant ni iw link; manda carrier + IPv4.
+  [ "$(cat /sys/class/net/end0/carrier 2>/dev/null)" = "1" ] && [ -n "$UPLINK_IP" ] && SUBIDA_OK=1
+elif pgrep -f "wpa_supplicant.*-i $UPLINK_IF" >/dev/null \
+     && sudo iw dev "$UPLINK_IF" link 2>/dev/null | grep -q '^Connected to' \
+     && [ -n "$UPLINK_IP" ]; then
+  SUBIDA_OK=1
 fi
 
-if [ -z "$UPLINK_IP" ]; then
-  aviso "sin subida (wpa_supplicant ausente, sin asociacion o sin IP en $UPLINK_IF); NAT no armado, AP en modo configuracion"
+if [ "$SUBIDA_OK" = 0 ]; then
+  aviso "sin subida real en $UPLINK_IF (carrier/asociacion/IP); NAT no armado, AP en modo configuracion"
 else
   sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
   # -C antes de -A para que correr el script dos veces no duplique reglas.
   iptables -t nat -C POSTROUTING -o "$UPLINK_IF" -j MASQUERADE 2>/dev/null \
     || iptables -t nat -A POSTROUTING -o "$UPLINK_IF" -j MASQUERADE
-  iptables -C FORWARD -i "$AP_IF" -o "$UPLINK_IF" -j ACCEPT 2>/dev/null \
-    || iptables -A FORWARD -i "$AP_IF" -o "$UPLINK_IF" -j ACCEPT
-  iptables -C FORWARD -i "$UPLINK_IF" -o "$AP_IF" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
-    || iptables -A FORWARD -i "$UPLINK_IF" -o "$AP_IF" -m state --state RELATED,ESTABLISHED -j ACCEPT
+  for ap in "${AP_IFS[@]}"; do
+    iptables -C FORWARD -i "$ap" -o "$UPLINK_IF" -j ACCEPT 2>/dev/null \
+      || iptables -A FORWARD -i "$ap" -o "$UPLINK_IF" -j ACCEPT
+    iptables -C FORWARD -i "$UPLINK_IF" -o "$ap" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
+      || iptables -A FORWARD -i "$UPLINK_IF" -o "$ap" -m state --state RELATED,ESTABLISHED -j ACCEPT
+  done
   NATS=$(iptables -t nat -L POSTROUTING -n | grep -c MASQUERADE)
-  log "NAT: $NATS regla(s) MASQUERADE por $UPLINK_IF ($UPLINK_IP)"
+  log "NAT: $NATS regla(s) MASQUERADE por $UPLINK_IF ($UPLINK_IP); AP en ${AP_IFS[*]}"
 fi
 
-log "listo: AP '$AP_SSID' en $HW_MODE canal $CHANNEL, clientes en $ap_subnet.0.x"
+log "listo: salida_ap=$salida_ap uplink=$UPLINK_IF ($uplink_tipo), AP '$AP_SSID' $HW_MODE canal $CHANNEL"
 exit 0

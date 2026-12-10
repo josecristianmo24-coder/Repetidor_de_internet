@@ -121,10 +121,14 @@ func ValidaRed(ssid, clave, bssid string) string {
 }
 
 func GetRedes(w http.ResponseWriter, r *http.Request) {
-	activa := service.RunOK("iw dev "+config.IfSubida()+" link 2>/dev/null | grep -q '^Connected to'", 8)
+	// Con uplink por cable no hay red Wi-Fi activa a la cual pertenecer.
+	activa := false
 	ssidActivo := ""
-	if activa {
-		ssidActivo = strings.TrimSpace(service.Run("iw dev "+config.IfSubida()+" link 2>/dev/null | awk -F': ' '/SSID:/{print $2}'", 8))
+	if config.LeerModo()["uplink_tipo"] != "ethernet" {
+		activa = service.RunOK("iw dev "+config.IfSubida()+" link 2>/dev/null | grep -q '^Connected to'", 8)
+		if activa {
+			ssidActivo = strings.TrimSpace(service.Run("iw dev "+config.IfSubida()+" link 2>/dev/null | awk -F': ' '/SSID:/{print $2}'", 8))
+		}
 	}
 	rs := LeerRedes()
 	l := make([]map[string]any, 0, len(rs))
@@ -221,7 +225,22 @@ func DelRedes(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetEscanea(w http.ResponseWriter, r *http.Request) {
-	sal := service.Run("iw dev "+config.IfSubida()+" scan 2>/dev/null | grep -E '^BSS|^\\s+(SSID|signal|freq:)'", 20)
+	iface := config.IfSubida()
+	if config.LeerModo()["uplink_tipo"] == "ethernet" {
+		// wlan0 esta ocupada por hostapd; se escanea con un dongle USB libre.
+		iface = ""
+		for _, a := range service.AdaptadoresUSB() {
+			if n, _ := a["interfaz"].(string); n != "" {
+				iface = n
+				break
+			}
+		}
+		if iface == "" {
+			ErrorResponse(w, "no hay adaptador USB Wi-Fi conectado para escanear. El uplink es por cable y wlan0 esta ocupada por el punto de acceso.", 503)
+			return
+		}
+	}
+	sal := service.Run("iw dev "+iface+" scan 2>/dev/null | grep -E '^BSS|^\\s+(SSID|signal|freq:)'", 20)
 	if strings.TrimSpace(sal) == "" {
 		ErrorResponse(w, "no se pudo escanear. Puede que la placa este reasociando en este momento, o que la interfaz este ocupada. Vuelva a intentarlo en unos segundos o escriba el nombre a mano.", 503)
 		return

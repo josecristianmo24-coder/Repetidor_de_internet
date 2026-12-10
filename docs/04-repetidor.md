@@ -239,6 +239,25 @@ a internet de quien se conecte por roaming. El rechazo está en el script, en la
 API y en los dos modos, así que no se puede activar por error.
 Ver [hallazgo 14](05-hallazgos-y-problemas.md#14-no-hay-roaming-inteligente-y-no-se-puede-hacer).
 
+## Uplink y rol del puerto Ethernet
+
+La fuente de Internet y el uso de `end0` se configuran desde Modo y banda:
+
+| `uplink_tipo` | `salida_ap` | Subida (WAN) | AP Wi-Fi (`wlan0`) | AP Ethernet (`end0`) |
+| --- | --- | --- | --- | --- |
+| `usb` (default) | `wifi` (default) | dongle `wlx...` | 10.42.0.1/24 | sin uso |
+| `usb` | `wifi_eth` | dongle `wlx...` | 10.42.0.1/24 | 10.42.1.1/24 |
+| `usb` | `eth` | dongle `wlx...` | apagado (`hostapd` detenido) | 10.42.1.1/24 |
+| `ethernet` | `wifi` (única válida) | `end0` por DHCP | 10.42.0.1/24 | es la subida |
+
+Se guardan en `configs/modo.conf` (`uplink_tipo=`, `uplink_usb_if=`, `salida_ap=`)
+y los aplican `scripts/conectar-wifi.sh` (subida: `dhclient` o
+`wpa_supplicant`) y `scripts/iniciar-hotspot.sh` (salidas, `dnsmasq` y NAT).
+`systemd-networkd` tiene `DHCP=no` en `end0`: el cliente DHCP lo lanza el
+script. La web responde en `:8080` por las dos redes (10.42.0.1 y 10.42.1.1).
+No se usa `br0` en ningún caso. La combinación `ethernet` + `wifi_eth`/`eth` se
+rechaza porque hay un solo puerto Ethernet.
+
 ## Lo que decide cuál radio usás
 
 No hay roaming inteligente, y no es por falta de intento: coordinar el router

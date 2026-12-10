@@ -220,6 +220,19 @@
       </div>
       <p style="margin:8px 0 0;color:var(--dim)">En 2.4 GHz conviene usar 1, 6 u 11, distinto del canal del router principal. En 5 GHz solo se listan canales sin DFS que soporta la placa.</p>
 
+      <div class="sep-t">Fuente de Internet (Uplink)</div>
+      <label class="modo-opt"><input type="radio" name="uplink" value="usb" id="uUsb"><span class="modo-info"><b>Adaptador USB Wi-Fi</b><small>La placa se conecta al router con un dongle USB.</small></span></label>
+      <label class="modo-opt"><input type="radio" name="uplink" value="ethernet" id="uEth"><span class="modo-info"><b>Cable Ethernet (end0)</b><small id="ethEstado">Comprobando cable…</small></span></label>
+      <div class="datos">
+        <div class="dato canal-dato"><label class="k" for="uUsbIf">Dongle USB</label><select id="uUsbIf" aria-label="Adaptador USB para el uplink"></select></div>
+      </div>
+
+      <div class="sep-t">Rol del puerto Ethernet / Salida AP</div>
+      <label class="modo-opt"><input type="radio" name="salida" value="wifi" id="sWifi"><span class="modo-info"><b>Solo Wi-Fi AP</b><small>Emite la red por wlan0 (10.42.0.1).</small></span></label>
+      <label class="modo-opt"><input type="radio" name="salida" value="wifi_eth" id="sWifiEth"><span class="modo-info"><b>Wi-Fi AP + Ethernet AP</b><small>Ademas reparte Internet por cable en 10.42.1.1.</small></span></label>
+      <label class="modo-opt"><input type="radio" name="salida" value="eth" id="sEth"><span class="modo-info"><b>Solo Ethernet AP</b><small>Sin Wi-Fi: solo por cable, en 10.42.1.1.</small></span></label>
+      <p id="notaUplink" style="margin:8px 0 0;color:var(--dim)"></p>
+
       <div class="sep-t">Red independiente (solo si modo = Red independiente)</div>
       <div class="datos">
         <div class="dato"><input id="iSsid" placeholder="Nombre de la red (1-32 caracteres)" maxlength="32" autocomplete="off"></div>

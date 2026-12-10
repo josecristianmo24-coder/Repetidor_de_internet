@@ -1,17 +1,17 @@
-# Graph Report - repetidor de internet  (2026-12-09)
+# Graph Report - repetidor de internet  (2026-12-10)
 
 ## Corpus Check
-- 76 files · ~109,863 words
+- 76 files · ~113,604 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .service 4, (none) 2, .network 2)
 
 ## Summary
-- 933 nodes · 1814 edges · 77 communities (44 shown, 33 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 169 edges (avg confidence: 0.88)
+- 946 nodes · 1859 edges · 84 communities (51 shown, 33 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 173 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8395c93c`
+- Built from commit: `9b0efde3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,10 +20,11 @@
 - network.js
 - opi-expect.py
 - README.md
-- testing.T
+- Tabla por hallazgo
 - Mock servidor.mjs
 - Banco de pruebas verificar.mjs
 - Modelos de Datos del Backend
+- handlers/terminal.go
 - el
 - Reglas del Frontend y Mockup
 - Docs: Diagnostico y Radios
@@ -71,7 +72,7 @@
 - Mandato compartido — Auditoría documental de la Orange Pi Zero 3
 - Revisión B-03 — Evidencias, decisiones y textos de producto
 - D-040..D-047 · Resoluciones de la IA A (2026-10-22, peticiones 18-21)
-- B-05 · Revision del grafo Graphify tras la actualizacion
+- limiter
 - Informe final de la auditoría
 - B-04 · Revision de los cambios documentales de la IA A
 - backend/service.go
@@ -82,41 +83,47 @@
 - Inventario de la auditoría
 - Mandato — Auditoría de bugs (Orange Pi Zero 3, repetidor de internet)
 - service/service.go
+- main.go
 - Registro de tareas — auditoría de bugs
 - scripts/netwatch.sh
 - clock-http.sh
 - auth
+- testing.T
+- ReiniciarRepeter
 - net/http.ResponseWriter
+- Revision independiente — Reparacion integral de bugs 2026-10 (IA B)
+- Estaciones
 - limiter
+- C. Scripts de red
 - 07 — Protocolo de conexión y evidencias (informe científico)
 - opi-consola.sh
 - scripts/salud-uplink.sh
-- TestDetectarSubida
+- config/config.go
 - actualizar-desde-github.sh
 
 ## God Nodes (most connected - your core abstractions)
 1. `Discrepancias` - 52 edges
-2. `Evidencias` - 33 edges
-3. `Run()` - 31 edges
+2. `Run()` - 33 edges
+3. `Evidencias` - 33 edges
 4. `Tabla por hallazgo` - 25 edges
 5. `Hallazgos IA B — Auditoría de bugs (Orange Pi Zero 3)` - 22 edges
 6. `JsonResp()` - 21 edges
-7. `JsonResp()` - 18 edges
-8. `IfSubida()` - 17 edges
-9. `ReiniciarRepeter()` - 17 edges
-10. `Estado()` - 16 edges
+7. `Estado()` - 19 edges
+8. `LeerModo()` - 18 edges
+9. `JsonResp()` - 18 edges
+10. `IfSubida()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `6. Siguientes pasos sugeridos (para la IA A, serie)` --references--> `ReiniciarRepeter()`  [INFERRED]
+  docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md → web/backend/internal/service/service.go
+- `R-03 · BAJA · `ReiniciarRepeter` sin test y sin observabilidad` --references--> `ReiniciarRepeter()`  [INFERRED]
+  docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md → web/backend/internal/service/service.go
 - `Observaciones (evidencia)` --references--> `esperar()`  [INFERRED]
   docs/07-protocolo-serial-y-evidencias.md → web/frontend/network.js
 - `D-042 · Rollback automático documentado en tres archivos, sin implementación en ningún commit · ABIERTA` --references--> `esperar()`  [INFERRED]
   docs/auditoria-2026-10/discrepancias.md → web/frontend/network.js
-- `Tabla por hallazgo` --references--> `TestEscribirKVPermisos600()`  [INFERRED]
-  docs/auditoria-bugs-2026-10/estado-reparaciones.md → web/backend/internal/config/config_test.go
-- `R-02 · BAJA · `validaIndep` no rechaza `#` ni comillas simples` --references--> `validaIndep()`  [INFERRED]
-  docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md → web/backend/internal/handlers/handlers.go
-- `6. Siguientes pasos sugeridos (para la IA A, serie)` --references--> `ReiniciarRepeter()`  [INFERRED]
-  docs/auditoria-bugs-2026-10/revision-reparaciones-ia-b.md → web/backend/internal/service/service.go
+- `Relaciones post-fix del backend (esperado)` --references--> `TestDetectarSubida()`  [INFERRED]
+  docs/auditoria-2026-10/revision-b04.md → web/backend/internal/config/config_test.go
 
 ## Import Cycles
 - None detected.
@@ -136,7 +143,7 @@
 - **Web como Puerta de Recuperación** — readme_web_ui_concept, readme_diagnostico_concept, readme_deploy_independencia_concept, readme_arranque_por_niveles_concept [INFERRED 0.85]
 - **Salud DNS por socket tras el hallazgo 12** — docs_05_hallazgos_y_problemas_hallazgo_dnsmasq_port_0, web_backend_readme_api_endpoint_status, taller_web_readme_criterio_velocimetro [INFERRED 0.85]
 
-## Communities (77 total, 33 thin omitted)
+## Communities (84 total, 33 thin omitted)
 
 ### Community 0 - "GET /api/status"
 Cohesion: 0.10
@@ -144,19 +151,19 @@ Nodes (21): Arranque por niveles N2–N4, scripts/conectar-wifi.sh (nivel 2), sc
 
 ### Community 1 - "network.js"
 Cohesion: 0.07
-Nodes (68): E.1 `api.js` — AbortController, E.2 Timeouts por flujo, E.3 `estado()` sin solaparse (M4), E.4 `pintaApCalidad` con `max` null (B6), E.5 `modo()` con try/catch, E. Frontend, alExpirar(), api() (+60 more)
+Nodes (71): E.1 `api.js` — AbortController, E.2 Timeouts por flujo, E.3 `estado()` sin solaparse (M4), E.4 `pintaApCalidad` con `max` null (B6), E.5 `modo()` con try/catch, E. Frontend, alExpirar(), api() (+63 more)
 
 ### Community 2 - "opi-expect.py"
-Cohesion: 0.09
-Nodes (26): Bugs Seriales Corregidos, Arquitectura FIFO del Puente Serie, docs/02 — Herramientas, Marcador de Fin de Comando, opi-ctl.py (cliente), opi-serial.py (daemon), opi.sh (atajo), do_send() (+18 more)
+Cohesion: 0.11
+Nodes (17): do_send(), do_wait(), main(), read_file(), clean(), log_since(), log_size(), main() (+9 more)
 
 ### Community 3 - "README.md"
-Cohesion: 0.11
-Nodes (37): Comandos de Acceso Rápido, Lado Laptop (repo), Lado Placa (/opt/orangepi-repeter), docs/00 — Mapa de Navegación, Servicios Systemd, Consola Serie (TTL), Hardware Orange Pi Zero 3, docs/01 — Placa y Consola (+29 more)
+Cohesion: 0.09
+Nodes (46): Comandos de Acceso Rápido, Lado Laptop (repo), Lado Placa (/opt/orangepi-repeter), docs/00 — Mapa de Navegación, Servicios Systemd, Consola Serie (TTL), Hardware Orange Pi Zero 3, docs/01 — Placa y Consola (+38 more)
 
-### Community 4 - "testing.T"
-Cohesion: 0.06
-Nodes (57): Comprobaciones de arranque (tras reboot de validación), Estado de las reparaciones — auditoría de bugs 2026-10, Qué hizo cada IA, Tabla por hallazgo, 1. Build y tests, 2. Verificacion por correccion, 3. Regresiones buscadas (ninguna critica), 4. Hallazgos de revision (+49 more)
+### Community 4 - "Tabla por hallazgo"
+Cohesion: 0.12
+Nodes (24): Comprobaciones de arranque (tras reboot de validación), Estado de las reparaciones — auditoría de bugs 2026-10, Qué hizo cada IA, Tabla por hallazgo, 1. Build y tests, 2. Verificacion por correccion, R-02 · BAJA · `validaIndep` no rechaza `#` ni comillas simples, BorrarSesionesDeIP() (+16 more)
 
 ### Community 5 - "Mock servidor.mjs"
 Cohesion: 0.09
@@ -169,6 +176,10 @@ Nodes (12): ce, cookies, cw, erroresConsola, fallos, idsHtml, memo, mock (+4 mor
 ### Community 7 - "Modelos de Datos del Backend"
 Cohesion: 0.12
 Nodes (25): R-05 · FYI · `models.Station` con tag `json:"signal"` sigue en el codigo, ActividadInfo, APConfig, APInfo, APQuality, BandaConfig, CapacidadInfo, ConsumoInfo (+17 more)
+
+### Community 8 - "handlers/terminal.go"
+Cohesion: 0.25
+Nodes (5): Comando, Comando, Atoi(), Run(), RunOK()
 
 ### Community 9 - "el"
 Cohesion: 0.29
@@ -199,8 +210,8 @@ Cohesion: 0.40
 Nodes (5): orangepi-webui.service (nivel 4), Toolchain de Go en la placa, Arquitectura del backend Go, desplegar.sh (lap / solo / placa), Estructura de la carpeta web
 
 ### Community 16 - "Script conectar-wifi.sh"
-Cohesion: 0.44
-Nodes (8): aviso(), es_end0(), es_uplink(), es_wlx(), kv(), log(), conectar-wifi.sh script, wait_assoc()
+Cohesion: 0.50
+Nodes (7): aviso(), es_end0(), es_wlx(), kv(), log(), conectar-wifi.sh script, wait_assoc()
 
 ### Community 17 - "Script iniciar-hotspot.sh"
 Cohesion: 0.62
@@ -234,20 +245,20 @@ Nodes (11): 1. Misión, 2.1 Hechos de hardware comunicados por el usuario (2026-
 Cohesion: 0.40
 Nodes (4): 1. Coherencia E-029..E-032 vs D-040..D-047, 2. Hallazgos de la revision de textos (cambio de producto de esta ronda), 3. Veredicto, Revisión B-03 — Evidencias, decisiones y textos de producto
 
-### Community 56 - "B-05 · Revision del grafo Graphify tras la actualizacion"
-Cohesion: 0.33
-Nodes (5): B-05 · Revision del grafo Graphify tras la actualizacion, Desconexion de nodos stale, Nota de metodo, Revision B-04 + B-05 · 23-oct-2026 · IA B, Veredicto
+### Community 56 - "limiter"
+Cohesion: 0.16
+Nodes (8): limiter, sesion, sesiones, limiter, MarcaExito(), newLimiter(), PermiteIntento(), newSesiones()
 
 ### Community 57 - "Informe final de la auditoría"
 Cohesion: 0.25
 Nodes (7): 1. Alcance ejecutado, 2. Tareas por instancia, 3. Evidencias utilizadas, 4. Archivos modificados, 5. Discrepancias, 6. Limitaciones, Informe final de la auditoría
 
 ### Community 58 - "B-04 · Revision de los cambios documentales de la IA A"
-Cohesion: 0.22
-Nodes (9): B-04-N1 · D-006 sigue ABIERTA pese al fix desplegado · ABIERTA, B-04-N2 · D-041: encabezado ABIERTA vs tabla RESUELTA · ABIERTA, B-04-NIT-01 · "hallazgo19" sin espacio en docs/04 · ABIERTA (nit), B-04 · Revision de los cambios documentales de la IA A, Nuevos hallazgos (post-fix), Verificacion de C1-C4 (correcciones estructurales), Verificacion de enlaces internos, Verificacion de T1-T8 (lenguaje) (+1 more)
+Cohesion: 0.12
+Nodes (15): B-04-N1 · D-006 sigue ABIERTA pese al fix desplegado · ABIERTA, B-04-N2 · D-041: encabezado ABIERTA vs tabla RESUELTA · ABIERTA, B-04-NIT-01 · "hallazgo19" sin espacio en docs/04 · ABIERTA (nit), B-04 · Revision de los cambios documentales de la IA A, B-05 · Revision del grafo Graphify tras la actualizacion, Desconexion de nodos stale, Nota de metodo, Nuevos hallazgos (post-fix) (+7 more)
 
 ### Community 59 - "backend/service.go"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (27): APCalidad(), Atoi(), atoi(), BitrateMbps(), CanalAFrec(), Clientes(), Diagnostico(), diagnosticoAPCaido() (+19 more)
 
 ### Community 60 - "Hallazgos IA B — Auditoría de bugs (Orange Pi Zero 3)"
@@ -275,28 +286,52 @@ Cohesion: 0.29
 Nodes (6): Contexto de la auditoría previa (docs/auditoria-2026-10/), Mandato — Auditoría de bugs (Orange Pi Zero 3, repetidor de internet), Misión, Reglas (del usuario), Reglas operativas serie (IA A exclusiva), Trabajo de las dos IA
 
 ### Community 66 - "service/service.go"
-Cohesion: 0.09
-Nodes (39): RunOK(), RunOK(), APCalidad(), Atoi(), atoi(), BitrateMbps(), CanalAFrec(), Clientes() (+31 more)
+Cohesion: 0.17
+Nodes (18): atoi(), CanalAFrec(), Diagnostico(), diagnosticoAPCaido(), diagnosticoOK(), diagnosticoServicioDetenido(), diagnosticoSinAsociacion(), diagnosticoSinDNS() (+10 more)
+
+### Community 67 - "main.go"
+Cohesion: 0.16
+Nodes (7): CargarHash(), errorJSON(), RequiereAuth(), main(), porMetodo(), sinCache(), TestSinCachePoneNoStore()
 
 ### Community 68 - "Registro de tareas — auditoría de bugs"
 Cohesion: 0.50
 Nodes (3): IA A, IA B, Registro de tareas — auditoría de bugs
 
 ### Community 69 - "scripts/netwatch.sh"
-Cohesion: 0.43
-Nodes (7): log(), num(), PATH, sget(), netwatch.sh script, sset(), vigilar()
+Cohesion: 0.39
+Nodes (8): kv(), log(), num(), PATH, sget(), netwatch.sh script, sset(), vigilar()
 
 ### Community 71 - "auth"
 Cohesion: 0.40
 Nodes (5): auth(), clampLatencia(), cookie(), ctx(), json()
 
+### Community 72 - "testing.T"
+Cohesion: 0.21
+Nodes (13): TestCanalesPorBanda(), APActivo(), APCalidad(), BitrateMbps(), rendimientoDesdeContadores(), TestAPActivoPorSalida(), TestAPCalidadCapacidadConClientes(), TestAPCalidadCapacidadSinClientes() (+5 more)
+
+### Community 73 - "ReiniciarRepeter"
+Cohesion: 0.21
+Nodes (12): A. Verificacion automatica, B. Re-check de R-01 / R-02 / R-03, D. `web/desplegar.sh` (M8), F.1 `netwatch.sh` + `netwatch.timer`, F.2 `clock-http.sh` + `clock-http.service`, F.3 `orangepi-repeter.service`, F. Units y scripts nuevos, G. Resumen de la segunda revision (+4 more)
+
 ### Community 74 - "net/http.ResponseWriter"
-Cohesion: 0.06
-Nodes (89): Comando, RedRouter, ModoConfig, GetSession(), PostLogin(), PostLogout(), GetSession(), PostLogin() (+81 more)
+Cohesion: 0.07
+Nodes (80): RedRouter, GetSession(), PostLogin(), PostLogout(), GetSession(), PostLogin(), PostLogout(), ErrorResponse() (+72 more)
+
+### Community 75 - "Revision independiente — Reparacion integral de bugs 2026-10 (IA B)"
+Cohesion: 0.22
+Nodes (8): 4. Hallazgos de revision, 5. Resumen de confirmaciones, 6. Siguientes pasos sugeridos (para la IA A, serie), R-01 · MEDIA · limiter: el tope barre TODAS las IPs (incluida la atacante), R-03 · BAJA · `ReiniciarRepeter` sin test y sin observabilidad, R-04 · BAJA · doble restart en el flujo del frontend al guardar indep, R-06 · FYI · GetModo sigue exponiendo `pass_indep` en claro, Revision independiente — Reparacion integral de bugs 2026-10 (IA B)
+
+### Community 76 - "Estaciones"
+Cohesion: 0.33
+Nodes (6): 3. Regresiones buscadas (ninguna critica), Estaciones(), ParseEstaciones(), ParseHostapdSta(), TestParseEstaciones(), TestParseHostapdSta()
 
 ### Community 77 - "limiter"
-Cohesion: 0.08
-Nodes (16): limiter, sesion, sesiones, limiter, sesiones, BorrarSesion(), CrearSesion(), errorJSON() (+8 more)
+Cohesion: 0.15
+Nodes (8): sesiones, BorrarSesion(), CrearSesion(), errorJSON(), newSesiones(), RequiereAuth(), SesionDe(), SesionValida()
+
+### Community 78 - "C. Scripts de red"
+Cohesion: 0.33
+Nodes (6): C.1 `kv()` con sed (A1), C.2 `es_wlx` y uplink_if (M1), C.3 Permisos de secretos (A3/A4), C.4 power_save (M7), C.5 Quoting residual, C. Scripts de red
 
 ### Community 140 - "07 — Protocolo de conexión y evidencias (informe científico)"
 Cohesion: 0.25
@@ -310,9 +345,9 @@ Nodes (6): key(), need_session(), PATH, opi-consola.sh script, shot(), sud()
 Cohesion: 0.43
 Nodes (7): kv(), log(), num(), PATH, sget(), salud-uplink.sh script, sset()
 
-### Community 147 - "TestDetectarSubida"
-Cohesion: 0.67
-Nodes (4): E-025 · 2026-10-22 · repo (sin deploy) · fix del hallazgo 19 autorizado por el usuario, Relaciones post-fix del backend (esperado), TestCandidatosSubidaOrden(), TestDetectarSubida()
+### Community 147 - "config/config.go"
+Cohesion: 0.13
+Nodes (19): ModoConfig, E-025 · 2026-10-22 · repo (sin deploy) · fix del hallazgo 19 autorizado por el usuario, CanalDefecto(), CanalValido(), DefaultModo(), DetectarSubida(), EscribirIndep(), EscribirKV() (+11 more)
 
 ## Knowledge Gaps
 - **73 isolated node(s):** `PATH`, `PATH`, `PATH`, `repetidor`, `scripts/iniciar-hotspot.sh (nivel 3)` (+68 more)
@@ -322,8 +357,8 @@ Nodes (4): E-025 · 2026-10-22 · repo (sin deploy) · fix del hallazgo 19 autor
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Tabla por hallazgo` connect `testing.T` to `network.js`, `net/http.ResponseWriter`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
+- **Why does `Tabla por hallazgo` connect `Tabla por hallazgo` to `testing.T`, `ReiniciarRepeter`, `Estaciones`, `network.js`?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
 - **What connects `PATH`, `PATH`, `PATH` to the rest of the system?**
   _73 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `GET /api/status` be split into smaller, more focused modules?**
@@ -331,8 +366,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `esperar()` connect `network.js` to `Discrepancias`, `07 — Protocolo de conexión y evidencias (informe científico)`?**
   _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `network.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.07367641614216956 - nodes in this community are weakly interconnected._
-- **Why does `estado()` connect `network.js` to `testing.T`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+  _Cohesion score 0.0710868079289132 - nodes in this community are weakly interconnected._
+- **Why does `estado()` connect `network.js` to `Tabla por hallazgo`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Should `opi-expect.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08695652173913043 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._

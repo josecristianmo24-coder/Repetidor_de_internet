@@ -17,6 +17,7 @@ const (
 	LogRepetor = "/var/log/repetidor.log"
 	Servicio   = "orangepi-repeter"
 	IfAP       = "wlan0"
+	IfEthernet = "end0"
 	IfRespaldo = "wlxccbabd6ea9e9"
 	// IfSubidaDefecto es el fallback del arranque (scripts/conectar-wifi.sh):
 	// solo se usa cuando no hay ninguna interfaz candidata presente.
@@ -37,12 +38,30 @@ func ValidaInterfazSubida(nombre string) bool {
 
 var rxWlx = regexp.MustCompile(`^wlx[0-9a-fA-F]{12}$`)
 
+// ValidaUSBIf acepta "auto" o un nombre de dongle wlx+12 digitos hex.
+func ValidaUSBIf(nombre string) bool {
+	return nombre == "auto" || rxWlx.MatchString(nombre)
+}
+
+// ValidaSalidaAP acepta los tres roles del puerto Ethernet.
+func ValidaSalidaAP(v string) bool {
+	return v == "wifi" || v == "wifi_eth" || v == "eth"
+}
+
 // DetectarSubida decide la interfaz de subida con las mismas reglas que el
-// script de arranque: uplink_if de modo.conf manda si tiene un nombre valido;
-// si no, el primer candidato que exista; si no hay ninguno, IfSubidaDefecto.
-func DetectarSubida(uplinkIf string, existe func(string) bool) string {
-	if ValidaInterfazSubida(uplinkIf) {
-		return uplinkIf
+// script de arranque: uplink_tipo manda (ethernet -> end0); en usb,
+// uplink_usb_if si existe; si no, uplink_if legacy valido; si no, el primer
+// candidato presente; si no hay ninguno, IfSubidaDefecto.
+func DetectarSubida(m map[string]string, existe func(string) bool) string {
+	if m["uplink_tipo"] == "ethernet" {
+		return IfEthernet
+	}
+	if usb := m["uplink_usb_if"]; usb != "" && usb != "auto" && rxWlx.MatchString(usb) && existe(usb) {
+		return usb
+	}
+	// uplink_if es la clave vieja: se respeta solo para dongles wlx.
+	if up := m["uplink_if"]; rxWlx.MatchString(up) && existe(up) {
+		return up
 	}
 	for _, c := range CandidatosSubida {
 		if existe(c) {
@@ -65,7 +84,7 @@ func ExisteInterfaz(nombre string) bool {
 // autodeteccion no se congela al arrancar el proceso: el dongle USB puede
 // enumerar despues de que el backend arranque).
 func IfSubida() string {
-	return DetectarSubida(LeerModo()["uplink_if"], ExisteInterfaz)
+	return DetectarSubida(LeerModo(), ExisteInterfaz)
 }
 
 const (
@@ -121,6 +140,9 @@ func DefaultModo() map[string]string {
 		"modo":          "mismo_ssid",
 		"banda":         "5g",
 		"canal":         "36",
+		"uplink_tipo":   "usb",
+		"uplink_usb_if": "auto",
+		"salida_ap":     "wifi",
 		"ap_ssid_indep": "Repeater",
 		"ap_pass_indep": "",
 		"ap_subnet":     "10.42.0",
@@ -133,7 +155,8 @@ func DefaultModo() map[string]string {
 
 // OrdenModo define el orden de escritura en el archivo
 var OrdenModo = []string{
-	"modo", "banda", "canal", "ap_ssid_indep", "ap_pass_indep", "ap_subnet",
+	"modo", "banda", "canal", "uplink_tipo", "uplink_usb_if", "salida_ap",
+	"ap_ssid_indep", "ap_pass_indep", "ap_subnet",
 	"ap_rango_ini", "ap_rango_fin", "ap_ip", "ap_lease",
 }
 
@@ -219,6 +242,20 @@ func SoloDosModos(m map[string]string) {
 	// canal nuevo, o con un valor viejo/DFS, se cae al default seguro.
 	if !CanalValido(m["banda"], m["canal"]) {
 		m["canal"] = CanalDefecto(m["banda"])
+	}
+	if m["uplink_tipo"] != "ethernet" {
+		m["uplink_tipo"] = "usb"
+	}
+	if !ValidaUSBIf(m["uplink_usb_if"]) {
+		m["uplink_usb_if"] = "auto"
+	}
+	if !ValidaSalidaAP(m["salida_ap"]) {
+		m["salida_ap"] = "wifi"
+	}
+	// Un solo puerto Ethernet (end0): si el cable es la entrada de Internet,
+	// no puede ser ademas el AP cableado.
+	if m["uplink_tipo"] == "ethernet" {
+		m["salida_ap"] = "wifi"
 	}
 }
 
