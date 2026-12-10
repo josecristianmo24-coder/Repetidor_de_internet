@@ -21,8 +21,9 @@ serialrun/
 # Build artifacts
 web/backend/repeter
 
-# Local-only state: boards backups and the SSHFS mount of the board root
+# Local-only state: boards backups, paquetes de contexto y node_modules
 backups/
+contexto-gemini/
 .opencode/node_modules/
 
 # Temporary files

@@ -183,13 +183,14 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 | --- | --- | --- |
 | `GET` | `/api/modo` | Configuración y opciones posibles. |
 | `POST` | `/api/modo-indep` | Cambia SSID/clave del modo independiente. Body `{"ssid":"...","pass":"..."}`. `pass` vacio mantiene la clave ya guardada (solo cambia el SSID). La clave no se expone nunca en `GET`. |
-| `POST` | `/api/modo` | Aplica modo y banda. Body `{"modo":"mismo_ssid|ssid_indep","banda":"5g|24g"}`. |
+| `POST` | `/api/modo` | Aplica modo, banda y canal. Body `{"modo":"mismo_ssid|ssid_indep","banda":"5g|24g","canal":"36"}`. `canal` vacío u omitido conserva el actual si sirve para la banda nueva; si no, usa el default de la banda. |
 
 `GET /api/modo` devuelve:
 
 ```json
 {
-  "modo":"mismo_ssid","banda":"5g",
+  "modo":"mismo_ssid","banda":"5g","canal":"36",
+  "canales":{"5g":["36","40","44","48","149","153","157","161","165"],"24g":["1","6","11"]},
   "modos":[{"id":"mismo_ssid","nombre":"...","desc":"..."},{"id":"ssid_indep","nombre":"...","desc":"..."}],
   "bandas":[{"id":"5g","nombre":"..."},{"id":"24g","nombre":"..."}],
   "ssid_indep":"Repeater","pass_indep_cargada":true,
@@ -198,17 +199,28 @@ no distinguiría "el reloj está mal" de "no pude mirarlo".
 }
 ```
 
+Canales válidos (lista blanca de `config.CanalesPorBanda`, la misma que aplica
+`iniciar-hotspot.sh`):
+
+- `24g`: `1`, `6`, `11` (los tres que no se solapan; default `11`).
+- `5g`: `36`, `40`, `44`, `48`, `149`, `153`, `157`, `161`, `165` (medidos en
+  `wlan0` con `iw list` el 2026-12-09: habilitados y **sin** DFS; default `36`).
+  Los canales DFS (`52–64`, `100–144`) se rechazan: hostapd falla con ellos en el
+  driver Unisoc.
+
 `POST /api/modo`:
 
 - Aplica en segundo plano con reinicio del servicio: se caen la subida y el AP
   (~15–30 s); la web (otro servicio) sigue arriba. No hay rollback automático.
-- Devuelve `{"status":"apl","estado":"..."}` o `{"status":"sin_cambios"}` si ya
-  estaba en ese modo.
+- Devuelve `{"status":"aplicando","modo":...,"banda":...,"canal":...}` con
+  `anterior`, o `{"status":"sin_cambios"}` si modo, banda y canal ya eran esos.
 - Rechaza modos que no existen (`misma_ip`, `bridge`, `puente`) con `400`.
   El modo puente **no existe a propósito**: en esta placa ningún driver wifi
   disponible permite crear un bridge L2 (`Device does not allow enslaving to a
   bridge.`), y simularlo sería un señuelo que corta la red de quien se conecte.
 - Rechaza bandas inexistentes (`6g`) con `400`.
+- Rechaza canales no numéricos, de otra banda, deshabilitados o DFS con `400`
+  (el error incluye la lista válida de la banda).
 
 ## Terminal de solo lectura
 
@@ -305,7 +317,7 @@ un problema de verdad.
 | `/opt/orangepi-repeter/webui/frontend/` | `index.html`, `styles.css` y módulos ES6 servidos desde `/` y `/static/` |
 | `/opt/orangepi-repeter/webui/frontend/repeter` | Copia del binario servida como `/static/repeter` (recuperación) |
 | `/opt/orangepi-repeter/configs/webauth.conf` | Hash SHA-256 del login |
-| `/opt/orangepi-repeter/configs/modo.conf` | Modo y banda actuales (`modo=...`, `banda=...`). Los valores con espacios se escriben entre comillas (ver hallazgo 16) |
+| `/opt/orangepi-repeter/configs/modo.conf` | Modo, banda y canal actuales (`modo=...`, `banda=...`, `canal=...`). Los valores con espacios se escriben entre comillas (ver hallazgo 16) |
 | `/opt/orangepi-repeter/configs/redes.conf` | Redes del router (`SSID\|CLAVE\|BSSID`). La web la gestiona; los respaldos son `redes.conf.bak-<sello>` |
 | `/opt/orangepi-repeter/configs/hostapd.conf` | Config del AP (generada por el script) |
 | `/opt/orangepi-repeter/configs/dnsmasq.conf` | DHCP + DNS del AP (generada por el script) |

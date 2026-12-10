@@ -885,6 +885,23 @@ ARRIS a 1 o 11, y poner el dongle en cable USB de extension (objetivo -55
 dBm o mejor). El dongle solo ve 2.4 GHz del ARRIS (sin 5 GHz a la vista), asi
 que uplink en 5 GHz no es opcion sin tocar el modem.
 
+### Canales medidos en wlan0 (2026-12-09)
+
+`sudo iw list` por consola serie en la placa (`wlan0` = `phy#1`, driver
+Unisoc) con `iw reg get` en `country US: DFS-FCC`:
+
+- **2.4 GHz**: canales 1-11 habilitados (20 dBm); 12-14 `disabled`.
+- **5 GHz sin DFS**: 36, 40, 44, 48, 149, 153, 157, 161, 165 (20 dBm).
+- **5 GHz con DFS** (`radar detection`): 52-64 y 100-144.
+- **Deshabilitados**: 34, 184, 188 y los canales "fantasma" (2, 6, 10...) que
+  el driver reporta arriba de 5960 MHz.
+
+El selector de canal de la web solo ofrece los dos primeros conjuntos y
+`iniciar-hotspot.sh` rechaza cualquier otro valor. Los canales DFS siguen
+bloqueados porque hostapd no inicializa con ellos en este driver
+(`DFS chan_idx seems wrong`), y `country_code=MX` / `vht_oper_chwidth=1` siguen
+prohibidos por la misma razón.
+
 ---
 
 ## 21. Uplink por cable: el script solo hablaba WiFi

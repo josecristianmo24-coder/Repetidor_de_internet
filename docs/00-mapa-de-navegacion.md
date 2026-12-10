@@ -10,7 +10,7 @@ Cómo **ver** la Orange y dónde está cada pieza. Dos lados: el repo en la lap
 | Puerta | Cómo | Para qué |
 | --- | --- | --- |
 | **Serial (TTL)** | USB-TTL a la lap → `OPI_SUDO_PASS='...' ./opi-consola diag` (o el daemon + `./opi.sh`) | **Única vía de gestión** (no WiFi del AP); ver `docs/07-protocolo-serial-y-evidencias.md`. |
-| **Web** | `http://<ip-uplink>:8080` (con subida; IP por DHCP — última medición `192.168.0.4` el 2026-12-03 por serie, vigente hasta próximo DHCP) o `http://10.42.0.1:8080` (desde el AP) | Todo: estado, modo/banda, clientes, logs, consola de solo lectura, reiniciar. Clave: `josecri.24`. |
+| **Web** | `http://<ip-uplink>:8080` (con subida; IP por DHCP — última medición `192.168.0.4` el 2026-12-03 por serie, vigente hasta próximo DHCP) o `http://10.42.0.1:8080` (desde el AP) | Todo: estado, modo/banda/canal, clientes, logs, consola de solo lectura, reiniciar. Clave: `josecri.24`. |
 | **SSH** | `SSHPASS='<clave-del-proyecto>' sshpass -e ssh jose@<ip-uplink>` (IP por DHCP; ver medición fechada en la fila Web) | Comandos por red, cuando la subida anda. `jose` tiene sudo sin clave. Patrón `-e` como en `comandos.txt`: la clave no queda en argv ni en el historial. |
 
 > La placa arranca sola por niveles (N1 boot → N2 subida → N3 AP → N4 web).
@@ -66,7 +66,7 @@ Logs de la sesión serial en `/tmp/opencode/` (`opi-serial.log`, `opi-serial.ts.
 │   └── iniciar-hotspot.sh                  N3 AP      (con un .v0.20260928 de respaldo)
 ├── configs/                              <- configuración que usa la web/scripts
 │   ├── redes.conf                        <- redes de subida: SSID|CLAVE|BSSID (tres: ARRIS-72F2, UNET-PARRA, Megacable-8B30)
-│   ├── modo.conf                         <- modo actual (ssid_indep hoy), banda, ap indep
+│   ├── modo.conf                         <- modo actual (ssid_indep hoy), banda, canal, ap indep
 │   ├── independiente.conf                <- valores guardados del modo independiente
 │   ├── hostapd.conf                      <- GENERADO por iniciar-hotspot desde modo.conf
 │   ├── dnsmasq.conf                      <- GENERADO (DHCP + DNS del AP)

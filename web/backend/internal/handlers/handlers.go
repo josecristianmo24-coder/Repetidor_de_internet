@@ -58,8 +58,10 @@ func GetModo(w http.ResponseWriter, r *http.Request) {
 			{"id": "24g", "nombre": "2.4 GHz", "desc": "Mayor alcance y menor velocidad. Recomendado para cubrir otra habitacion o el patio."},
 		},
 		"aviso_puente": "El modo puente no existe en esta placa: los drivers wifi no permiten enlistarse a un puente. Los modos disponibles son Mismo SSID y Red independiente.",
-		"modo":         config.LeerModo()["modo"],
-		"banda":        config.LeerModo()["banda"],
+		"modo":         m["modo"],
+		"banda":        m["banda"],
+		"canal":        m["canal"],
+		"canales":      config.CanalesPorBanda,
 		"ssid_indep":   ind["ssid"],
 		// R-06: la clave del modo indep no viaja en claro por la API; el
 		// panel solo necesita saber si ya hay una guardada.
@@ -76,6 +78,7 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Modo  string `json:"modo"`
 		Banda string `json:"banda"`
+		Canal string `json:"canal"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		ErrorResponse(w, "peticion invalida", 400)
@@ -83,6 +86,7 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Modo = strings.TrimSpace(in.Modo)
 	in.Banda = strings.TrimSpace(in.Banda)
+	in.Canal = strings.TrimSpace(in.Canal)
 
 	switch in.Modo {
 	case "mismo_ssid", "ssid_indep":
@@ -99,28 +103,38 @@ func PostModo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	m := config.LeerModo()
-	prevModo, prevBanda := m["modo"], m["banda"]
-	if prevModo == in.Modo && prevBanda == in.Banda {
-		JsonResp(w, map[string]any{"status": "sin_cambios", "modo": in.Modo, "banda": in.Banda})
+	// Canal: vacio = conservar el actual si sirve para la banda nueva; si no,
+	// el default de la banda. Un canal explicito fuera de la lista blanca
+	// (DFS, deshabilitado, de otra banda o no numerico) se rechaza.
+	canal := in.Canal
+	if canal == "" {
+		canal = m["canal"]
+		if !config.CanalValido(in.Banda, canal) {
+			canal = config.CanalDefecto(in.Banda)
+		}
+	} else if !config.CanalValido(in.Banda, canal) {
+		ErrorResponse(w, "canal no valido para "+in.Banda+": use "+
+			strings.Join(config.CanalesPorBanda[in.Banda], ", ")+
+			" (los canales DFS no funcionan en esta placa)", 400)
+		return
+	}
+
+	prevModo, prevBanda, prevCanal := m["modo"], m["banda"], m["canal"]
+	if prevModo == in.Modo && prevBanda == in.Banda && prevCanal == canal {
+		JsonResp(w, map[string]any{"status": "sin_cambios", "modo": in.Modo, "banda": in.Banda, "canal": canal})
 		return
 	}
 	m["modo"] = in.Modo
 	m["banda"] = in.Banda
-	// SoloDosModos
-	if m["modo"] != "ssid_indep" {
-		m["modo"] = "mismo_ssid"
-	}
-	if m["banda"] != "24g" {
-		m["banda"] = "5g"
-	}
+	m["canal"] = canal
 	if err := config.EscribirModo(m); err != nil {
 		ErrorResponse(w, "no se puede escribir modo.conf: "+err.Error(), 500)
 		return
 	}
 
 	JsonResp(w, map[string]any{
-		"status": "aplicando", "modo": in.Modo, "banda": in.Banda,
-		"anterior": map[string]string{"modo": prevModo, "banda": prevBanda},
+		"status": "aplicando", "modo": in.Modo, "banda": in.Banda, "canal": canal,
+		"anterior": map[string]string{"modo": prevModo, "banda": prevBanda, "canal": prevCanal},
 		"nota":     "La red se corta unos segundos mientras se reconfigura. Esta pagina permanecera disponible.",
 	})
 

@@ -42,6 +42,7 @@ es_wlx() { [[ "$1" =~ ^wlx[0-9a-fA-F]{12}$ ]]; }
 if [ -f "$MODOCFG" ]; then
   modo="$(kv "$MODOCFG" modo)"
   banda="$(kv "$MODOCFG" banda)"
+  canal="$(kv "$MODOCFG" canal)"
   ap_ssid_indep="$(kv "$MODOCFG" ap_ssid_indep)"
   ap_pass_indep="$(kv "$MODOCFG" ap_pass_indep)"
   ap_subnet="$(kv "$MODOCFG" ap_subnet)"
@@ -114,6 +115,23 @@ case "$banda" in
   *) aviso "banda desconocida '$banda'; uso 5g."; banda="5g" ;;
 esac
 
+# Canal del AP: misma lista blanca que valida el backend (config.go).
+# 5 GHz solo sin DFS: medidos en wlan0 con iw list el 2026-12-09.
+# Si modo.conf no lo trae (instalacion vieja), es de otra banda o es DFS,
+# se usa el default seguro y queda constancia en el log.
+case "$banda:${canal:-}" in
+  24g:1|24g:6|24g:11|5g:36|5g:40|5g:44|5g:48|5g:149|5g:153|5g:157|5g:161|5g:165) ;;
+  *)
+    case "$banda" in 24g) canal_def=11 ;; *) canal_def=36 ;; esac
+    if [ -n "${canal:-}" ]; then
+      aviso "canal '$canal' no valido para '$banda' (DFS o fuera de lista); uso $canal_def"
+    else
+      aviso "sin canal configurado en modo.conf; uso $canal_def"
+    fi
+    canal="$canal_def"
+    ;;
+esac
+
 # ---------------------------------------------------------------- red de subida
 # El modo mismo_ssid repite el SSID del router, asi que el AP tiene que saber
 # cual es. Sale de la primera red de redes.conf.
@@ -145,10 +163,11 @@ if [ "$banda" = "5g" ]; then
   # en "DFS chan_idx seems wrong" / COUNTRY_UPDATE y la inicializacion falla.
   # El AP igual negocia 80 MHz sin esas lineas (medido en clientes reales).
   # Ver docs/05, hallazgo 20.
-  HW_MODE="a"; CHANNEL="36"; EXTRA="ieee80211ac=1"
+  HW_MODE="a"; EXTRA="ieee80211ac=1"
 else
-  HW_MODE="g"; CHANNEL="11"; EXTRA=""
+  HW_MODE="g"; EXTRA=""
 fi
+CHANNEL="$canal"
 
 log "modo=$modo banda=$banda ap_ssid='$AP_SSID' uplink_ssid='$UPLINK_SSID'"
 

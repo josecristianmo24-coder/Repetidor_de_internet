@@ -148,6 +148,7 @@ process.on('unhandledRejection', e => rechazos.push(e));
 // Tarro de cookies: el mock manda por separado la sesión y la del escenario, y
 // si solo se conservara la última se perdería la sesión (401 en el resto).
 const cookies = new Map();
+const peticiones = [];
 const fetchReal = globalThis.fetch;
 function cabeceraCookies() {
   return [...cookies].map(([k, v]) => `${k}=${v}`).join('; ');
@@ -156,6 +157,9 @@ globalThis.fetch = async (url, opts = {}) => {
   const h = new Headers(opts.headers || {});
   const c = cabeceraCookies();
   if (c) h.set('Cookie', c);
+  if (String(url).includes('/api/modo') && (opts.method || 'GET') === 'POST') {
+    peticiones.push({ url: String(url), cuerpo: String(opts.body || '') });
+  }
   const r = await fetchReal(new URL(url, BASE), { ...opts, headers: h });
   const sc = (r.headers.getSetCookie && r.headers.getSetCookie()) || [];
   for (const raw of sc) {
@@ -276,6 +280,25 @@ try {
   marcaRadio(actual === '5g' ? 'b5g' : 'b24g');
   ok(el('aplicar').disabled === true, 'volver al valor vigente deshabilita Aplicar');
 
+  // ---- canal: la lista depende de la banda y arma cambios pendientes
+  const canalVigente = el('bCanal').value;
+  ok(canalVigente !== '', 'canal vigente pintado: ' + canalVigente);
+  marcaRadio(otro);
+  const opciones = el('bCanal').innerHTML;
+  const canalesEsperados = otro === 'b24g'
+    ? ['1', '6', '11']
+    : ['36', '40', '44', '48', '149', '153', '157', '161', '165'];
+  ok(canalesEsperados.every(c => opciones.includes('value="' + c + '"')),
+    'canales de ' + otro + ' en el selector');
+  ok(!opciones.includes('value="52"'), 'el selector no ofrece canales DFS');
+  el('bCanal').value = otro === 'b24g' ? '6' : '44';
+  el('bCanal').onchange();
+  ok(el('aplicar').disabled === false, 'cambiar solo el canal habilita Aplicar');
+  marcaRadio(actual === '5g' ? 'b5g' : 'b24g');
+  el('bCanal').value = canalVigente;
+  el('bCanal').onchange();
+  ok(el('aplicar').disabled === true, 'volver al canal vigente deshabilita Aplicar');
+
   el('verClave').onclick();
   ok(el('iPass').type === 'text' && el('verClave').textContent === 'Ocultar', 'verClave muestra la clave');
   el('verClave').onclick();
@@ -328,6 +351,18 @@ try {
     'panel superior con su propio mensaje: ' + el('recupTitulo').textContent);
   ok(el('recupTitulo').textContent !== 'Todo correcto', 'el panel superior ya no dice Todo correcto');
   ok(!chk2.includes('>inactive<'), 'la tabla nunca muestra el token inactive');
+
+  // ---------------------------------------------------------- fase H: POST con canal
+  // Va al final a proposito: el POST deja ESPERA_APLICANDO armado en el mock y
+  // un temporizador de espera() pendiente; el proceso termina justo despues.
+  el('bCanal').value = '40';
+  el('bCanal').onchange();
+  await el('aplicar').onclick();
+  await espera(200);
+  const envio = peticiones.filter(p => p.url.includes('/api/modo')).pop();
+  ok(!!envio, 'POST /api/modo enviado al aplicar el canal');
+  ok(envio && envio.cuerpo.includes('"canal":"40"'),
+    'el POST incluye el canal elegido: ' + (envio && envio.cuerpo));
 
   // ---------------------------------------------------------- informe
   ok(rechazos.length === 0, 'sin promesas rechazadas' + (rechazos.length ? ': ' + rechazos.map(e => e && e.message).join(' | ') : ''));

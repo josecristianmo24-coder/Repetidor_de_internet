@@ -47,10 +47,17 @@ const SSID = 'ARRIS-72F2';
 const BSSID_ROUTER = '38:4c:90:d3:72:f0';
 const BSSID_AP = '94:23:72:0f:22:62';
 
+// Misma lista blanca que config.CanalesPorBanda del backend.
+const CANALES = {
+  '5g': ['36', '40', '44', '48', '149', '153', '157', '161', '165'],
+  '24g': ['1', '6', '11'],
+};
+
 function base() {
   return {
     modo: 'mismo_ssid',
     banda: '5g',
+    canal: '36',
     modoCfg: {
       modo: 'mismo_ssid',
       banda: '5g',
@@ -537,7 +544,7 @@ createServer(async (req, res) => {
         { id: '24g', nombre: '2.4 GHz', desc: 'Mayor alcance y menor velocidad. Recomendado para cubrir otra habitación o el patio.' },
       ],
       aviso_puente: 'El modo «misma IP del router» no es compatible con esta placa: los tres controladores wifi (rt2800usb, Unisoc y rtl8192eu) responden «Device does not allow enslaving to a bridge». Además, un punto de acceso que repite el nombre del router sin un puente real actúa como señuelo e interrumpe la conexión a Internet de los equipos que se asocien, por lo que ha sido descartado por seguridad.',
-      modo: b.modoCfg.modo, banda: b.modoCfg.banda,
+      modo: b.modoCfg.modo, banda: b.modoCfg.banda, canal: b.canal, canales: CANALES,
       ssid_indep: b.indep.ssid, pass_indep_cargada: !!b.indep.pass,
       subnet: '10.42.0.0/24', rango_dhcp: '10.42.0.10 - 10.42.0.254', lease: '12h', ip_ap: '10.42.0.1',
     });
@@ -567,8 +574,13 @@ createServer(async (req, res) => {
     }
     if (!['mismo_ssid', 'ssid_indep'].includes(modo)) return json(res, { error: 'modo desconocido: ' + modo }, 400);
     if (!['5g', '24g'].includes(banda)) return json(res, { error: 'banda desconocida: ' + banda + ' (use 5g o 24g)' }, 400);
+    const canal = String(ent.canal ?? '').trim();
+    if (canal && !CANALES[banda].includes(canal)) {
+      return json(res, { error: 'canal no valido para ' + banda + ': use ' + CANALES[banda].join(', ') }, 400);
+    }
+    const canalFinal = canal || CANALES[banda][0];
     ESPERA_APLICANDO.hasta = Date.now() + 22000;
-    return json(res, { status: 'aplicando', modo, banda, anterior: { modo: 'mismo_ssid', banda: '5g' }, nota: 'La red se corta unos segundos mientras se reconfigura. No te desconectes.' });
+    return json(res, { status: 'aplicando', modo, banda, canal: canalFinal, anterior: { modo: 'mismo_ssid', banda: '5g', canal: '36' }, nota: 'La red se corta unos segundos mientras se reconfigura. No te desconectes.' });
   }
   if (p === '/api/comandos' && req.method === 'GET') {
     const grupos = [...new Set(CATALOGO.map((x) => x.grupo))].sort().map((g) => ({ grupo: g, comandos: CATALOGO.filter((x) => x.grupo === g) }));

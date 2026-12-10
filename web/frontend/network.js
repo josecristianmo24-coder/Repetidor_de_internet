@@ -10,6 +10,17 @@ let MODO = null;
 let aplicando = false;
 let timerEspera = null;
 
+/* Canales del AP por banda. Es el mismo conjunto que valida el backend
+   (config.CanalesPorBanda): si /api/modo los trae, manda esa lista; esto es
+   solo el respaldo para pintar antes de la primera respuesta.
+   5 GHz: medidos en wlan0 con iw list el 2026-12-09, habilitados y sin DFS.
+   2.4 GHz: los tres que no se solapan. */
+const CANALES = {
+  '5g': ['36', '40', '44', '48', '149', '153', '157', '161', '165'],
+  '24g': ['1', '6', '11'],
+};
+const CANAL_DEFECTO = { '5g': '36', '24g': '11' };
+
 /* Latencia → nivel de alerta */
 function nivelNet(s) {
   if (!s.uplink)     return { ms: -1, medido: false, d: 'No hay conexión con el router de origen.' };
@@ -314,6 +325,7 @@ async function estado() {
   pintaRecuperacion(d);
 
   txt('fCli', String(cs0.length));
+  txt('canalActual', (a && a.canal) ? (a.canal + (a.banda ? ' · ' + a.banda : '')) : '\u2014');
 
   $('chkBody').innerHTML = f.map(c =>
     `<tr><td>${esc(c.k)}</td><td><span class="fx ${c.ok === null ? 'nc' : (c.ok ? 'ok' : 'no')}">${c.ok === null ? 'No comprobado' : (c.ok ? 'Correcto' : 'Incorrecto')}</span></td><td class="mono">${esc(c.t)}</td></tr>`).join('');
@@ -387,11 +399,30 @@ async function modo() {
     ? 'Clave guardada. Escriba una nueva solo si quiere cambiarla.'
     : 'Clave de la red (8 caracteres minimo).';
   txt('noPuente', MODO.aviso_puente || '\u2014');
+  pintaCanales(MODO.canal);
   pintaSel(); marcar();
 }
 
 function selModo() { return $('mMismo').checked ? 'mismo_ssid' : 'ssid_indep' }
 function selBanda() { return $('b5g').checked ? '5g' : '24g' }
+function selCanal() { return $('bCanal').value }
+function canalesDe(banda) {
+  return (MODO && MODO.canales && MODO.canales[banda]) || CANALES[banda] || [];
+}
+
+/* Repuebla #bCanal con los canales de la banda marcada. Si el canal pedido
+   (el guardado o el que estaba elegido) no pertenece a esa banda, se elige el
+   default de la banda. */
+function pintaCanales(preferido) {
+  const banda = selBanda();
+  const lista = canalesDe(banda);
+  if (!lista.length) { $('bCanal').innerHTML = ''; return }
+  const elegido = lista.includes(preferido) ? preferido
+    : (lista.includes(CANAL_DEFECTO[banda]) ? CANAL_DEFECTO[banda] : lista[0]);
+  $('bCanal').innerHTML = lista.map(c =>
+    `<option value="${esc(c)}">${esc(c)}${banda === '24g' && ['1', '6', '11'].includes(c) ? ' (sin solape)' : ''}</option>`).join('');
+  $('bCanal').value = elegido;
+}
 function pintaSel() {
   $('mMismo').parentElement.classList.toggle('on', $('mMismo').checked);
   $('mIndep').parentElement.classList.toggle('on', $('mIndep').checked);
@@ -400,14 +431,19 @@ function pintaSel() {
 }
 function marcar() {
   if (!MODO) return;
-  const d = selModo() !== MODO.modo || selBanda() !== MODO.banda;
+  const d = selModo() !== MODO.modo || selBanda() !== MODO.banda ||
+    selCanal() !== (MODO.canal || '');
   $('aplicar').disabled = !d;
   txt('notaCambio', d ? 'Cambios pendientes' : 'Configuración aplicada');
 }
 
 ['mMismo', 'mIndep', 'b5g', 'b24g'].forEach(id => {
-  $(id).onchange = () => { pintaSel(); marcar() };
+  $(id).onchange = () => {
+    if (id === 'b5g' || id === 'b24g') pintaCanales(selCanal());
+    pintaSel(); marcar();
+  };
 });
+$('bCanal').onchange = marcar;
 
 $('verClave').onclick = () => {
   const p = $('iPass');
@@ -417,7 +453,8 @@ $('verClave').onclick = () => {
 
 $('aplicar').onclick = async () => {
   if (aplicando) return;
-  const m = selModo(), b = selBanda();
+  const m = selModo(), b = selBanda(), c = selCanal();
+  if (!c) return av('avisoModo', 'No se ha indicado el canal del punto de acceso.', 'mal');
   if (m === 'ssid_indep') {
     const s = $('iSsid').value.trim(), p = $('iPass').value.trim();
     if (!s) return av('avisoModo', 'No se ha indicado el nombre de la red.', 'mal');
@@ -428,7 +465,7 @@ $('aplicar').onclick = async () => {
   try {
     if (m === 'ssid_indep')
       await api('/api/modo-indep', { method: 'POST', body: JSON.stringify({ ssid: $('iSsid').value.trim(), pass: $('iPass').value.trim() }) });
-    const r = await api('/api/modo', { method: 'POST', body: JSON.stringify({ modo: m, banda: b }) });
+    const r = await api('/api/modo', { method: 'POST', body: JSON.stringify({ modo: m, banda: b, canal: c }) });
     if (r.status === 'sin_cambios') { av('avisoModo', 'La configuración ya era esa.', 'av'); marcar() }
     else { av('avisoModo', 'Aplicando la configuración. La red se interrumpirá entre 15 y 30 segundos; esta página permanecerá disponible.', 'av'); esperar('avisoModo') }
   } catch (e) { av('avisoModo', e.message, 'mal') }
@@ -448,7 +485,8 @@ function esperar(dest) {
       const d = await api('/api/status');
       clearInterval(timerEspera); timerEspera = null; aplicando = false;
       await modo(); estado();
-      av(dest, 'Cambio aplicado: ' + d.modo + ' en ' + (d.banda === '5g' ? '5 GHz' : '2.4 GHz') + '.', 'ok');
+      av(dest, 'Cambio aplicado: ' + d.modo + ' en ' + (d.banda === '5g' ? '5 GHz' : '2.4 GHz') +
+        ', canal ' + ((d.ap && d.ap.canal) ? d.ap.canal : '?') + '.', 'ok');
       setTimeout(() => av(dest, ''), 5000);
     } catch (e) {
       if (n > 30) {

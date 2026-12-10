@@ -35,10 +35,10 @@ button.f{background:var(--brand-btn);border-color:var(--brand-btn);color:#fff}
 button.f:hover:not(:disabled){background:var(--brand-btn-h);border-color:var(--brand-btn-h)}
 button.p{color:var(--err);border-color:var(--errline)}
 button.p:hover:not(:disabled){background:var(--errb);border-color:var(--err)}
-input[type=text],input[type=password],input:not([type]){width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);
+input[type=text],input[type=password],input:not([type]),select{width:100%;background:var(--panel);border:1px solid var(--hovline);color:var(--txt);
   padding:10px 12px;border-radius:6px;font:inherit;font-size:15px}
 /* El anillo de foco era verde (residuo de la paleta clara). Va con la marca. */
-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brandb)}
+input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brandb)}
 label.ch{display:block;font-size:13.5px;color:var(--dim);margin-bottom:6px}
 .conClave{position:relative}
 .conClave input{padding-right:58px}

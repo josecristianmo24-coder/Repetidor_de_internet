@@ -42,7 +42,8 @@ var catalogo = []Comando{
 	{ID: "reg", Grupo: "Interfaz wifi", Nombre: "Dominio regulatorio",
 		Desc: "El limite legal de potencia y canales por pais.", Cmd: "iw reg get"},
 	{ID: "cap", Grupo: "Interfaz wifi", Nombre: "Capacidades de la placa",
-		Desc: "Bandas y canales que soporta el hardware.", Cmd: "iw list | head -40"},
+		Desc: "Bandas y canales que soporta el hardware.",
+		Cmd: "iw list | grep -E '^Wiphy|^[[:space:]]*Band [0-9]+:|^[[:space:]]*Frequencies:|^[[:space:]]*\\* [0-9]+ MHz'"},
 	{ID: "respaldo_info", Grupo: "Interfaz wifi", Nombre: "Placa wifi de respaldo",
 		Desc: "Estado del segundo dongle USB.", Cmd: "iw dev wlxccbabd6ea9e9 info 2>&1 | head -6"},
 

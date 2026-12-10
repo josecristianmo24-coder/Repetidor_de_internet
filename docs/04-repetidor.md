@@ -204,15 +204,30 @@ subred propia con NAT. Lo único que cambia es el nombre que se emite.
 > desde el 22-oct-2026 opera en `ssid_indep` con el nombre `ARRIS-72F2 2DO PISO`
 > (confirmado en `modo.conf`). Cualquiera de los dos se cambia desde la web.
 
-La banda se elige aparte: `5g` (canal 36) o `24g` (canal 11). El canal 11 no se
-pisa con el 6 del router, así que sirve de 2.4 GHz sin interferencia. Hoy está
-en `5g` (verificado: `hostapd.conf` con `hw_mode=a`, `channel=36`).
+La banda y el canal se eligen aparte, desde la web:
+
+- **2.4 GHz**: `1`, `6` u `11` (los tres que no se solapan; default `11`).
+  Conviene usar uno distinto al del router principal: si el router está en 6,
+  usar 1 u 11.
+- **5 GHz**: `36`, `40`, `44`, `48`, `149`, `153`, `157`, `161`, `165`
+  (default `36`). Son los que `wlan0` reporta habilitados y sin DFS en
+  `iw list` (medido el 2026-12-09); los canales DFS (`52–64`, `100–144`) fallan
+  con el driver Unisoc ([hallazgo 20](05-hallazgos-y-problemas.md#20-internet-deplorable-power-save-del-dongle-colas-sin-aqm-y-hostapd-roto-por-dos-lineas-de-mas)).
+
+El valor se guarda en `configs/modo.conf` como `canal=36` (junto a `modo=` y
+`banda=`). `scripts/iniciar-hotspot.sh` lo lee con `kv()`, comprueba que
+pertenezca a la banda activa y, si está vacío, es de otra banda o es DFS, cae al
+default seguro (`36` en 5 GHz, `11` en 2.4 GHz) dejando un `AVISO` en
+`/var/log/repetidor.log`; después escribe `channel=$CHANNEL` en `hostapd.conf`.
+No agregar `country_code` ni `vht_oper_chwidth`: el driver Unisoc rompe el AP
+con esas líneas.
 
 Ejemplo de `modo.conf` (no es el valor vigente):
 
 ```
 modo=mismo_ssid
 banda=5g
+canal=36
 ```
 
 **No existe un tercer modo con puente L2.** Se intentó y los tres drivers

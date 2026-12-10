@@ -74,10 +74,38 @@ const (
 	MaxSalida  = 24000
 )
 
+// CanalesPorBanda es la lista blanca de canales del AP. En 5 GHz son los que
+// wlan0 (driver Unisoc) reporta habilitados y sin radar detection en iw list
+// (medido el 2026-12-09); en 2.4 GHz, los tres que no se solapan. Los canales
+// DFS quedan fuera: hostapd falla con ellos en este driver (docs/05, hallazgo 20).
+var CanalesPorBanda = map[string][]string{
+	"5g":  {"36", "40", "44", "48", "149", "153", "157", "161", "165"},
+	"24g": {"1", "6", "11"},
+}
+
+// CanalValido reporta si el canal pertenece a la lista blanca de la banda.
+func CanalValido(banda, canal string) bool {
+	for _, c := range CanalesPorBanda[banda] {
+		if c == canal {
+			return true
+		}
+	}
+	return false
+}
+
+// CanalDefecto es el canal seguro de cada banda si no hay uno valido guardado.
+func CanalDefecto(banda string) string {
+	if banda == "24g" {
+		return "11"
+	}
+	return "36"
+}
+
 // ModoConfig contiene las claves de configuración de modo
 type ModoConfig struct {
 	Modo        string `json:"modo"`
 	Banda       string `json:"banda"`
+	Canal       string `json:"canal"`
 	APSSIDIndep string `json:"ap_ssid_indep"`
 	APPassIndep string `json:"ap_pass_indep"`
 	APSubnet    string `json:"ap_subnet"`
@@ -92,6 +120,7 @@ func DefaultModo() map[string]string {
 	return map[string]string{
 		"modo":          "mismo_ssid",
 		"banda":         "5g",
+		"canal":         "36",
 		"ap_ssid_indep": "Repeater",
 		"ap_pass_indep": "",
 		"ap_subnet":     "10.42.0",
@@ -104,7 +133,7 @@ func DefaultModo() map[string]string {
 
 // OrdenModo define el orden de escritura en el archivo
 var OrdenModo = []string{
-	"modo", "banda", "ap_ssid_indep", "ap_pass_indep", "ap_subnet",
+	"modo", "banda", "canal", "ap_ssid_indep", "ap_pass_indep", "ap_subnet",
 	"ap_rango_ini", "ap_rango_fin", "ap_ip", "ap_lease",
 }
 
@@ -185,6 +214,11 @@ func SoloDosModos(m map[string]string) {
 	}
 	if m["banda"] != "24g" {
 		m["banda"] = "5g"
+	}
+	// El canal siempre debe pertenecer a la banda vigente: al cambiarla sin
+	// canal nuevo, o con un valor viejo/DFS, se cae al default seguro.
+	if !CanalValido(m["banda"], m["canal"]) {
+		m["canal"] = CanalDefecto(m["banda"])
 	}
 }
 

@@ -212,6 +212,13 @@
       <label class="modo-opt"><input type="radio" name="banda" value="24g" id="b24g"><span class="modo-info"><b>2.4 GHz</b><small>Más alcance, mejor penetración.</small></span></label>
       <div class="datos"><div class="dato"><span class="k">Banda actual</span><b id="bandaActual2">—</b></div></div>
 
+      <div class="sep-t">Canal</div>
+      <div class="datos">
+        <div class="dato"><span class="k">Canal actual</span><b id="canalActual">—</b></div>
+        <div class="dato"><label class="k" for="bCanal">Canal del AP</label><select id="bCanal" aria-label="Canal del punto de acceso" style="max-width:140px"></select></div>
+      </div>
+      <p style="margin:8px 0 0;color:var(--dim)">En 2.4 GHz conviene usar 1, 6 u 11, distinto del canal del router principal. En 5 GHz solo se listan canales sin DFS que soporta la placa.</p>
+
       <div class="sep-t">Red independiente (solo si modo = Red independiente)</div>
       <div class="datos">
         <div class="dato"><input id="iSsid" placeholder="Nombre de la red (1-32 caracteres)" maxlength="32" autocomplete="off"></div>

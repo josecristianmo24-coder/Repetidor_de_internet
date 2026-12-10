@@ -90,6 +90,91 @@ func TestDetectarSubidaValidaInterfaz(t *testing.T) {
 	}
 }
 
+// Canales medidos en wlan0 (Unisoc) con iw list el 2026-12-09: 5 GHz solo los
+// habilitados sin radar detection; 2.4 GHz los tres que no se solapan.
+func TestCanalesPorBanda(t *testing.T) {
+	esperado := map[string][]string{
+		"5g":  {"36", "40", "44", "48", "149", "153", "157", "161", "165"},
+		"24g": {"1", "6", "11"},
+	}
+	for banda, lista := range esperado {
+		got := CanalesPorBanda[banda]
+		if len(got) != len(lista) {
+			t.Fatalf("CanalesPorBanda[%q] = %v, esperado %v", banda, got, lista)
+		}
+		for i := range lista {
+			if got[i] != lista[i] {
+				t.Errorf("CanalesPorBanda[%q][%d] = %q, esperado %q", banda, i, got[i], lista[i])
+			}
+		}
+	}
+}
+
+func TestCanalValido(t *testing.T) {
+	casos := []struct {
+		banda, canal string
+		ok           bool
+	}{
+		{"5g", "36", true},
+		{"5g", "149", true},
+		{"5g", "52", false},  // DFS
+		{"5g", "100", false}, // DFS
+		{"5g", "34", false},  // deshabilitado
+		{"5g", "11", false},  // es de 2.4 GHz
+		{"24g", "6", true},
+		{"24g", "11", true},
+		{"24g", "36", false},
+		{"24g", "12", false}, // deshabilitado en wlan0
+		{"5g", "abc", false},
+		{"5g", "", false},
+	}
+	for _, c := range casos {
+		if got := CanalValido(c.banda, c.canal); got != c.ok {
+			t.Errorf("CanalValido(%q, %q) = %v, esperado %v", c.banda, c.canal, got, c.ok)
+		}
+	}
+	if CanalDefecto("5g") != "36" || CanalDefecto("24g") != "11" {
+		t.Errorf("CanalDefecto = %q/%q, esperado 36/11", CanalDefecto("5g"), CanalDefecto("24g"))
+	}
+}
+
+// Un canal invalido para la banda no puede quedar guardado: se cae al default
+// de esa banda, y uno valido se conserva.
+func TestSoloDosModosCanal(t *testing.T) {
+	casos := []struct {
+		nombre  string
+		entrada map[string]string
+		espera  string
+	}{
+		{"canal valido se conserva", map[string]string{"banda": "5g", "canal": "149"}, "149"},
+		{"canal de otra banda se corrige", map[string]string{"banda": "24g", "canal": "36"}, "11"},
+		{"canal DFS se corrige", map[string]string{"banda": "5g", "canal": "52"}, "36"},
+		{"canal no numerico se corrige", map[string]string{"banda": "5g", "canal": "norte"}, "36"},
+		{"canal vacio se corrige", map[string]string{"banda": "24g", "canal": ""}, "11"},
+		{"sin canal se agrega el default", map[string]string{"banda": "5g"}, "36"},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			SoloDosModos(c.entrada)
+			if got := c.entrada["canal"]; got != c.espera {
+				t.Errorf("canal = %q, esperado %q", got, c.espera)
+			}
+		})
+	}
+}
+
+// OrdenModo debe incluir canal: EscribirKV solo escribe las claves de la lista.
+func TestEscribirKVConservaCanal(t *testing.T) {
+	ruta := t.TempDir() + "/modo.conf"
+	m := map[string]string{"modo": "mismo_ssid", "banda": "5g", "canal": "44"}
+	if err := EscribirKV(ruta, m, OrdenModo); err != nil {
+		t.Fatal(err)
+	}
+	if got := LeerKV(ruta)["canal"]; got != "44" {
+		t.Errorf("canal releido = %q, esperado 44 (¿falta en OrdenModo?)", got)
+	}
+}
+
 // A2/A5: EscribirKV escribe modo.conf e independiente.conf, que llevan
 // ap_pass_indep y pass: el archivo nuevo debe quedar 0600, no 0644.
 func TestEscribirKVPermisos600(t *testing.T) {
