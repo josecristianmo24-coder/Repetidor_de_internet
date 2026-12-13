@@ -27,8 +27,8 @@ como *no verificado*.
 | --- | --- | --- | --- |
 | `end0` | Ethernet gigabit | `sunxi_gmac` | — |
 | `wlan0` | WiFi interno AW859A (Unisoc UWE5622) | `unisoc_wifi` / `sprdwl_ng` | 2.4 + 5 GHz |
-| `wlxc83a35ae2b24` | dongle USB AIC8800D80 (en servicio, subida) | `aic8800_fdrv` | 2.4 + 5 GHz |
-| `wlx000c43af05e7` | dongle USB Ralink RT3070 (vivo, en reserva sin conectar) | `rt2800usb` | 2.4 GHz |
+| `wlxc83a35ae2b24` | dongle USB AIC8800D80 (subida; A/B 2026-12-13: ~13 Mbps vs 2.7 del RT3070) | `aic8800_fdrv` | 2.4 + 5 GHz |
+| `wlx000c43af05e7` | dongle USB Ralink RT3070 (reserva; A/B 2026-12-13: ~2.7 Mbps) | `rt2800usb` | 2.4 GHz |
 | `wlxccbabd6ea9e9` | dongle USB TP-Link TL-WN823N (repuesto) | `rtl8192eu` | 2.4 GHz |
 
 El nombre `wlx...` se deriva de la MAC de cada dongle. Los dongles Ralink y

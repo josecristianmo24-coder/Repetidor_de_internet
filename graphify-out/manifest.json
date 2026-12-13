@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "docs/01-placa-y-consola.md": {
-    "mtime": 1796519324.79012,
-    "seen": 1796872659.9986355,
-    "ast_hash": "da6def47ec7511ea0b8d383732c39345",
+    "mtime": 1797172793.5503643,
+    "seen": 1797172906.4949868,
+    "ast_hash": "2bb5360ceff60f97a1a7315c6a6a16cd",
     "semantic_hash": ""
   },
   "docs/02-herramientas.md": {
@@ -216,15 +216,15 @@
     "semantic_hash": ""
   },
   "docs/04-repetidor.md": {
-    "mtime": 1796942341.6937852,
-    "seen": 1796944684.4639783,
-    "ast_hash": "65cfefc57d515d45d73407737aa1d602",
+    "mtime": 1797172793.5553653,
+    "seen": 1797172906.4949908,
+    "ast_hash": "697af63bfb246f4322a9a43aebd18f09",
     "semantic_hash": ""
   },
   "docs/05-hallazgos-y-problemas.md": {
-    "mtime": 1796944648.7500305,
-    "seen": 1796944684.4639795,
-    "ast_hash": "94b9ce4113a3811de375a9a998be4fb4",
+    "mtime": 1797172884.441298,
+    "seen": 1797172906.494992,
+    "ast_hash": "b8702815fe11fb7b8eb67ac3476d2e76",
     "semantic_hash": ""
   },
   "docs/06-mantenimiento-del-sistema.md": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "scripts/salud-uplink.sh": {
-    "mtime": 1796941307.5737875,
-    "seen": 1796944684.463935,
-    "ast_hash": "a2962bbd6b81d79e615a3267f5393ba4",
+    "mtime": 1797172679.262834,
+    "seen": 1797172906.4949417,
+    "ast_hash": "46165b4e2c4590d6a10e0576cbfb127c",
     "semantic_hash": ""
   },
   "docs/07-protocolo-serial-y-evidencias.md": {

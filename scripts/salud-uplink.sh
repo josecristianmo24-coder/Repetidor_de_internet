@@ -67,6 +67,8 @@ if [ "$uplink" != "end0" ]; then
   done
   rx="$peor"
 fi
+# Etiqueta del muestreo: en cable no hay MCS que mostrar.
+rx_txt="cable"; [ -n "$rx" ] && rx_txt="MCS$rx"
 getent hosts www.google.com >/dev/null 2>&1 && dns=1 || dns=0
 ip route show default 2>/dev/null | grep -q '^default' && ruta=1 || ruta=0
 
@@ -114,7 +116,7 @@ fi
 malos=$(( $(num "$(sget malos)") + 1 ))
 sset malos "$malos"
 if [ "$malos" -lt "$REINTENTOS" ]; then
-  log "lectura mala $malos/$REINTENTOS motivo=[$motivos] rx=${rx:+MCS$rx}${rx:-cable} dns=$dns ruta=$ruta"
+  log "lectura mala $malos/$REINTENTOS motivo=[$motivos] rx=$rx_txt dns=$dns ruta=$ruta"
   exit 0
 fi
 
@@ -139,7 +141,7 @@ elif [ "$paso" -ge 3 ] && [ $((now-ultimo_uplink)) -ge "$COOL_UPLINK" ]; then
   accion="uplink"
 fi
 
-log "motivo=[$motivos] perdida=$perd% rtt=${avg}ms rx=${rx:+MCS$rx}${rx:-cable} dns=$dns ruta=$ruta paso=$paso accion=$accion"
+log "motivo=[$motivos] perdida=$perd% rtt=${avg}ms rx=$rx_txt dns=$dns ruta=$ruta paso=$paso accion=$accion"
 
 case "$accion" in
   dns)

@@ -1434,6 +1434,25 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 
 ---
 
+## 41. A/B controlado AIC8800D80 vs RT3070 como uplink: gana el AIC
+
+**Fecha:** 2026-12-13.
+
+**Método:** misma placa, misma ubicación y mismo router 2.4 GHz. Mismo protocolo por dongle: 60 s de `iw link` cada 2 s con tráfico ligero, 30 pings a 8.8.8.8 y descarga sostenida de 30 MB con `curl` (tope 25 s). Los dongles se intercambian en el mismo puerto USB, así que las pasadas son secuenciales, no simultáneas.
+
+| Métrica | AIC8800D80 | RT3070 |
+| --- | --- | --- |
+| Señal | -54 a -64 dBm | -59 a -67 dBm |
+| Muestras legacy/MCS≤1 | 6/30 | 30/30 (MCS1 fijo) |
+| Ping 30 a 8.8.8.8 | 0% pérdida, avg 33.6 ms, mdev 3.2 | 0% pérdida, avg 55.1 ms, mdev 24.4 |
+| Descarga sostenida | **1.64 MB/s (~13.1 Mbps)** | 0.33 MB/s (~2.7 Mbps) |
+
+**Conclusión (vigente hasta nuevo A/B).** El AIC8800D80 es ~5x más rápido, con mejor señal, menor latencia y mucho menos jitter. El RT3070 es más plano (siempre MCS1) pero lento. Queda el AIC como uplink y el RT3070 de reserva.
+
+**Watchdog (instalado el 2026-12-13).** Se reinstalaron y habilitaron `salud-uplink.service/.timer` desde `scripts/systemd/` (el script desplegado tiene el mismo sha256 que el repo). En la primera pasada detectó `mcs=0` del AIC y dejó `malos=1`: es una lectura real de la inestabilidad medida, no un falso positivo de cable.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la

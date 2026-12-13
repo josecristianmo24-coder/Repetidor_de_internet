@@ -57,15 +57,16 @@ suposiciones:
 
 | Radio | Interfaz | Driver | Rol | Teórico | Por qué |
 | --- | --- | --- | --- | --- | --- |
-| AIC Semi AIC8800D80 (USB, WiFi 6) | `wlxc83a35ae2b24` | `aic8800_fdrv` | **subida** | — | Reemplazó al RT3070 como subida: mejor señal y bitrate hacia el router (ver hallazgo 18). |
-| Ralink RT3070 (USB, antena grande) | `wlx000c43af05e7` | `rt2800usb` | reserva (sin conectar) | 65 Mbit/s | Sigue vivo y funciona; quedó de respaldo porque el AIC8800D80 es mejor. |
+| AIC Semi AIC8800D80 (USB, WiFi 6) | `wlxc83a35ae2b24` | `aic8800_fdrv` | **subida** | — | Ganó el A/B controlado del 2026-12-13: ~13.1 Mbps vs 2.7 del RT3070, mejor señal y menor latencia (ver hallazgos 18 y 41). |
+| Ralink RT3070 (USB, antena grande) | `wlx000c43af05e7` | `rt2800usb` | reserva | 65 Mbit/s | Sigue vivo y funciona; quedó de respaldo: en el A/B dio ~2.7 Mbps con MCS1 fijo. |
 | Unisoc UWE5622 (interno) | `wlan0` | `unisoc_wifi` | **AP 5 GHz** | 1170 Mbit/s | Probado como AP y funciona. Es donde se consume el ancho de banda local. |
 | TP-Link TL-WN823N RTL8192EU (USB) | `wlxccbabd6ea9e9` | `rtl8192eu` | libre (apagado) | 130 Mbit/s | Sobra. Queda de repuesto o para un segundo AP en 2.4 GHz. |
 
 El criterio original fue: **el radio con mejor señal hacia el router se dedica
-a la subida**, porque es el tramo que tiene que cruzar el piso. Con el cambio de
-dongle se mantuvo el criterio: el AIC8800D80 rinde mejor que el RT3070 y [medido por serie 2026-12-03]
-es la subida.
+a la subida**, porque es el tramo que tiene que cruzar el piso. El A/B
+controlado del 2026-12-13 lo confirmó: el AIC8800D80 dio ~13.1 Mbps (~5x),
+mejor señal, 33 ms de ping y 3 ms de jitter, frente a ~2.7 Mbps, -63 dBm,
+55 ms y 24 ms del RT3070. El AIC es la subida.
 
 ### Estado real de los adaptadores (medido el 22-oct-2026; histórico)
 
