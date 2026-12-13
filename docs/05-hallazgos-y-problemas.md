@@ -1400,6 +1400,40 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 
 ---
 
+## 39. Kernel 6.18.44 → 6.18.67: el DKMS del AIC8800 no se reconstruyó
+
+**Método:** observación → causa → corrección → verificación con vigencia.
+
+**Observación (2026-12-13).** El uplink Wi-Fi dejó de existir: `lsusb` mostraba el dongle en modo intermedio `a69c:8d80 AIC Wlan`, no aparecía `wlxc83a35ae2b24` y `lsmod` no tenía `aic8800_fdrv`. `uname -r` era `6.18.67-current-sunxi64` (antes 6.18.44) y `dkms status` salía vacío.
+
+**Causa.** Una actualización de kernel cambió el ABI y el módulo DKMS del AIC8800 no se compiló para el kernel nuevo. Sin driver, el dongle no completa su cambio de modo al ID final `368b:8d8e`. Los parches del hallazgo 18 seguían en `/usr/src` (`fno-partial-inlining` en los dos Makefiles y `USB_PRODUCT_ID_AIC8800D8E`), así que no hubo que reaplicarlos.
+
+**Corrección.** `sudo dkms install aic8800-fdrv-dkms/6.4.3.0` (compiló `aic_load_fw.ko` y `aic8800_fdrv.ko` contra 6.18.67), `sudo modprobe aic8800_fdrv` y `sudo systemctl restart orangepi-repeter`.
+
+**Verificación.** `lsusb` → `368b:8d8e AIC 8800D80`; `wlxc83a35ae2b24 UP 192.168.0.5/24` asociado a ARRIS-72F2; ping a 8.8.8.8 0% pérdida / 34 ms; AP, dnsmasq y NAT arriba; servicios `active`.
+
+**Prevención.** Tras cada upgrade de kernel: headers del kernel instalados, comprobar `dkms status` y correr `sudo dkms autoinstall` si falta el módulo. Vigente hasta el próximo upgrade.
+
+---
+
+## 40. Pocos Mbps al celular tras horas: colapso de tasa del uplink AIC y watchdog ausente por el rollback
+
+**Método:** observación → hipótesis → contraste → conclusión con vigencia (ver `07-protocolo-serial-y-evidencias.md`).
+
+**Observación (2026-12-13).** El celular recibe ~500 kbps tras un buen rato de operación. Medido en la placa: ping al router 1.7–84 ms (avg 18), ping a 8.8.8.8 257–500 ms (avg 315) 0% pérdida; bajada desde la placa con `curl` 791 KB/s (~6.3 Mbps); ping placa→celular 8/8 con avg 166 ms, máx 478, mdev 163; señal del uplink -55 a -59 dBm (buena).
+
+**Contraste.** Muestreo del uplink cada 2 s durante 60 s: **11 de 30 muestras en legacy o MCS≤1** (rx entre 1.0 y 39 Mbit/s; tx estable en MCS6-7). No es distancia ni señal. `salud-uplink.timer` y `.service` **no existen** en la placa (`Unit could not be found`); las unidades están en el repo (`scripts/systemd/`) pero el rollback del 4-dic las borró. `netwatch.timer` solo vigila hostapd/dnsmasq, no el uplink.
+
+**Causa.** El rate control del driver/firmware AIC8800 colapsa repetidamente la recepción; sin `salud-uplink` no hay reparación automática (reassociate / bajar-subir) y una tasa colapsada persiste hasta un reinicio manual, degradando a todos los clientes del AP. Agravantes medidos: subida en 2.4 GHz congestionada y bufferbloat del ISP (315 ms a Internet vs 18 ms al gateway). El rollback buscó estabilidad (la placa perdía al router) a costa de perder el watchdog y otras piezas.
+
+**Límite.** El tramo AP 5 GHz→celular no se puede medir bien: el driver Unisoc devuelve `rx_rate_info=0`, `station dump` vacío y contadores inconsistentes en hostapd (`tx_bytes` de 33 GB). El 165 ms placa→celular mezcla enlace real y power save del teléfono.
+
+**Opciones (para decidir, sin aplicar aún).** (a) Reinstalar `salud-uplink.service/.timer` del repo y observar; riesgo: revive el problema de "no encuentra al router" que motivó el rollback. (b) Uplink Ethernet permanente si hay cable: eliminó el dongle inestable en la prueba del 10-dic. (c) Reparación manual al notar lentitud: `sudo wpa_cli -i wlxc83a35ae2b24 reassociate` o reiniciar el servicio.
+
+**Vigencia.** Diagnóstico medido el 2026-12-13; pendiente decidir la opción y comprobar con observación larga.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
