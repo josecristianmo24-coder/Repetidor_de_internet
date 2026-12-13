@@ -11,7 +11,7 @@ CTRL="/usr/sbin/wpa_cli"
 REINTENTOS=3
 COOL_UPLINK=300
 COOL_FULL=600
-COOL_CRITICO=120
+COOL_CRITICO=600
 
 mkdir -p "$DIR/estado" 2>/dev/null || exit 0
 exec 9>"$LOCK" 2>/dev/null || exit 0
@@ -75,7 +75,9 @@ ip route show default 2>/dev/null | grep -q '^default' && ruta=1 || ruta=0
 motivos=""
 [ "$perd" -ge 20 ] && motivos="$motivos perdida=$perd%"
 awk -v a="$avg" 'BEGIN{exit !(a>=150)}' && motivos="$motivos rtt=${avg}ms"
-[ -n "$rx" ] && [ "$rx" -lt 2 ] && motivos="$motivos mcs=$rx"
+# MCS solo informativo (rx_txt en el log): el AIC reporta MCS0 transitorio
+# aun con trafico OK, y usarlo como disparador realimentaba el bucle de
+# reparaciones (docs/05, hallazgo 42).
 # Cable: en vez de MCS se mira carrier e IPv4 (iw no aplica a end0).
 if [ "$uplink" = "end0" ]; then
   [ "$(cat /sys/class/net/end0/carrier 2>/dev/null)" = "1" ] || motivos="$motivos carrier"

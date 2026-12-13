@@ -1453,6 +1453,25 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 
 ---
 
+## 42. El watchdog reinstalado entra en bucle de desasociación
+
+**Fecha:** 2026-12-13.
+
+**Observación (por TTL).** Tras habilitar `salud-uplink.timer` (hallazgo 41), el panel mostró «No hay señal del router». En `repetidor.log`: `mcs=0` a las 08:42-08:44 → `accion=uplink` a las 08:45 → `CRITICO ... accion=uplink-inmediato` cada ~2 min (08:46, 08:48, 08:50, 08:52). En `conectar-wifi.log`, cada una de esas ejecuciones terminó bien (`OK ... asociado a 'ARRIS-72F2'`, `SQM cake activo`). Al medir después: `iw link` = `Not connected`, interfaz DOWN con IP vieja y sin `wpa_supplicant -B`.
+
+**Contraste.** `dmesg -T | grep -iE "aic|usb|wlx|deauth|disassoc"` no tiene eventos del AIC posteriores a las 08:31 (solo la enumeración del dongle): no hay evidencia de caída del driver ni del bus USB. Con el timer detenido y una sola ejecución de `conectar-wifi.sh`, el enlace se mantuvo 3+ minutos: `-55 dBm`, ping 10/10, 34 ms. `redes.conf` no contiene el SSID del propio AP.
+
+**Conclusión (vigente hasta ajustar el watchdog).** El criterio `mcs < 2` (`salud-uplink.sh:78`) dispara con muestras transitorias de MCS0 aunque el enlace pase tráfico; cada reparación baja la interfaz, y la siguiente lectura ve 100% pérdida, escalando otra vez: el bucle se realimenta. Se dejó `salud-uplink.timer` **detenido** hasta ajustar los umbrales.
+
+**Ajuste aplicado (2026-12-13).**
+1. `rtt` se mide contra la **puerta de enlace** (`salud-uplink.sh`: `default via` + `ping "$gw"`), no contra Internet: el umbral queda en `rtt >= 150 ms`. Los 315 ms de bufferbloat del ISP medidos hacia 8.8.8.8 no cuentan aquí.
+2. Se quitó `mcs` del disparador: queda solo como dato informativo (`rx=` en el log).
+3. `COOL_CRITICO` 120 → 600 s; `REINTENTOS=3` se mantiene.
+
+**Verificación del ajuste.** Dos pasadas completas del timer con `malos=0`, `paso=0` y sin reparaciones nuevas en `repetidor.log` (mtime del estado 09:15:50 → 09:17:58).
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
