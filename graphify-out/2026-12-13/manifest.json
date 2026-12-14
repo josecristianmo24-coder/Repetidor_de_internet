@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "docs/05-hallazgos-y-problemas.md": {
-    "mtime": 1797172884.441298,
-    "seen": 1797172906.494992,
-    "ast_hash": "b8702815fe11fb7b8eb67ac3476d2e76",
+    "mtime": 1797175160.8832805,
+    "seen": 1797175174.9784172,
+    "ast_hash": "d30417da986d21963c198ec5a465df80",
     "semantic_hash": ""
   },
   "docs/06-mantenimiento-del-sistema.md": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "scripts/salud-uplink.sh": {
-    "mtime": 1797172679.262834,
-    "seen": 1797172906.4949417,
-    "ast_hash": "46165b4e2c4590d6a10e0576cbfb127c",
+    "mtime": 1797174742.998671,
+    "seen": 1797175174.978365,
+    "ast_hash": "646e23d62960591eececc2c5bd82512c",
     "semantic_hash": ""
   },
   "docs/07-protocolo-serial-y-evidencias.md": {

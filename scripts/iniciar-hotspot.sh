@@ -33,6 +33,33 @@ log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
 aviso() { log "AVISO: $*"; }
 die() { log "ERROR: $*"; exit 1; }
 
+# El kernel asigna wlanN por orden de registro. Si el dongle AIC enumera antes
+# que el chip interno, el AIC toma wlan0 (udev luego lo renombra a wlx...) y el
+# interno queda wlan1. Un .link no alcanza: su rename corre mientras wlan0
+# sigue ocupado y no se reintenta (docs/05, hallazgo 43). Aqui, con udev ya
+# terminado, se renombra por MAC de forma determinista.
+AP_MAC="94:23:72:0f:22:62"
+udevadm settle --timeout=5 2>/dev/null || true
+for _i in /sys/class/net/*; do
+  _n="${_i##*/}"
+  case "$_n" in wlan*) ;; *) continue ;; esac
+  [ "$(tr 'A-F' 'a-f' < "$_i/address" 2>/dev/null)" = "$AP_MAC" ] || continue
+  if [ "$_n" != "$AP_IF" ]; then
+    if [ -e "/sys/class/net/$AP_IF" ] &&
+       [ "$(tr 'A-F' 'a-f' < "/sys/class/net/$AP_IF/address" 2>/dev/null)" != "$AP_MAC" ]; then
+      aviso "$AP_IF esta ocupada por otra MAC; no renombro $_n"
+      break
+    fi
+    ip link set "$_n" down 2>/dev/null
+    if ip link set "$_n" name "$AP_IF" 2>/dev/null; then
+      log "interfaz AP renombrada: $_n -> $AP_IF"
+    else
+      aviso "no se pudo renombrar $_n a $AP_IF"
+    fi
+  fi
+  break
+done
+
 # Lee una clave de un key=value sin sourcear el archivo: modo.conf puede
 # contener valores con metacaracteres y sourcearlo los ejecutaria como root
 # (A1). Solo se extraen las claves conocidas.

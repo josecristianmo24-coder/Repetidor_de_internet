@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "scripts/iniciar-hotspot.sh": {
-    "mtime": 1796943167.4765167,
-    "seen": 1796944684.4639323,
-    "ast_hash": "94faf49be56ea706199fdcbeb313e343",
+    "mtime": 1797212011.5460308,
+    "seen": 1797212431.5077193,
+    "ast_hash": "98172ced6cfe72170d45d17fa58c612b",
     "semantic_hash": ""
   },
   "taller-web/servidor.mjs": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "docs/05-hallazgos-y-problemas.md": {
-    "mtime": 1797175160.8832805,
-    "seen": 1797175174.9784172,
-    "ast_hash": "d30417da986d21963c198ec5a465df80",
+    "mtime": 1797212409.304798,
+    "seen": 1797212431.5077682,
+    "ast_hash": "2634fff721484297510cba924764357f",
     "semantic_hash": ""
   },
   "docs/06-mantenimiento-del-sistema.md": {

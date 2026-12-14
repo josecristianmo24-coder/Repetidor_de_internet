@@ -1472,6 +1472,33 @@ antes de reiniciar. También se separó en modos explícitos `check` y `apply`.
 
 ---
 
+## 43. Tras un reinicio el AP no levanta: el WiFi interno quedó como wlan1
+
+**Fecha:** 2026-12-13.
+
+**Síntoma.** El punto de acceso desapareció y `orangepi-repeter` quedó en `failed`. En `repetidor.log`: `Could not read interface wlan0 flags: No such device` y `nl80211 driver initialization failed`.
+
+**Evidencia.** `ip link` mostró `wlan1` con la MAC del chip interno (`94:23:72:0f:22:62`) y no existía `wlan0`. `dmesg`: `usb 1-1 wlxc83a35ae2b24: renamed from wlan0` junto a `unisoc_wifi ... wlan1`. Es una carrera de enumeración: el dongle AIC se registra primero como `wlan0` y udev después lo renombra a `wlx...`; el chip interno, que llega después, se queda con `wlan1`. `hostapd` busca `wlan0` y falla.
+
+**Corrección inmediata (por TTL).** `ip link set wlan1 down; ip link set wlan1 name wlan0; systemctl restart orangepi-repeter`: AP arriba en `10.42.0.1`, `hostapd` y `dnsmasq` activos.
+
+**Segunda evidencia (2026-12-13, tras desconectar y reconectar la placa).** Volvió a pasar: `wlan1` y `orangepi-repeter` en `failed`. `dmesg` de ese arranque:
+
+```
+[   14.697676] unisoc_wifi unisoc_wifi wlan1: mixed HW and IP checksum settings.
+[   14.905427] usb 1-1 wlxc83a35ae2b24: renamed from wlan0
+```
+
+El `.link` `10-wlan0.link` (`Name=wlan0` por MAC) **no lo evitó**: udev procesa el evento del Unisoc a los 14.697, cuando `wlan0` todavía lo ocupa el AIC; el rename falla y udev no lo reintenta cuando a los 14.905 el AIC pasa a `wlx...`. Es una carrera, no una regla que falte.
+
+**Corrección persistente (2026-12-13).** Se eliminó `10-wlan0.link` del repo y de la placa. `scripts/iniciar-hotspot.sh` ahora, al arrancar y con `udevadm settle --timeout=5`, busca en `/sys/class/net/*` la MAC `94:23:72:0f:22:62` y la renombra a `wlan0` si hace falta (antes verifica que `wlan0` no esté ocupada por otra MAC). En ese punto udev ya terminó, así que no compite con el rename del AIC.
+
+**Verificación.** Reinicio real con el AIC conectado: ese arranque salió con la carrera a favor (`unisoc ... wlan0` a los 13.466 y `wlx... renamed from wlan1` a los 13.816), servicios `active`, AP en `10.42.0.1` y ping 37 ms. Como la carrera es intermitente, se forzó el caso malo: con el servicio detenido se renombró `wlan0`→`wlan1` y se arrancó; el log registró `interfaz AP renombrada: wlan1 -> wlan0` (19:38:09), `wlan0 UP 10.42.0.1`, `hostapd` arriba y uplink AIC con 0% pérdida / 35 ms.
+
+**Vigencia.** Vigente hasta que cambie el mecanismo de nombres o se agregue otro radio que pueda reclamar `wlan0`.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
