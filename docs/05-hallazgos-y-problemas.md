@@ -1499,6 +1499,28 @@ El `.link` `10-wlan0.link` (`Name=wlan0` por MAC) **no lo evitó**: udev procesa
 
 ---
 
+## 44. Shaping de bajada: IFB imposible en este kernel y CAKE en wlan0 a 8 Mbit contraproducente
+
+**Fecha:** 2026-12-13.
+
+**Motivo por el que se descarta IFB en ingreso.** En el kernel 6.18.67 de la placa `modprobe ifb` falla (`Module ifb not found`) y `/boot/config-$(uname -r)` dice `# CONFIG_IFB is not set`: el driver no está compilado, no es un módulo que falte. Además `cake` no puede colgarse del ingreso: `tc qdisc add dev wlxc... parent ffff: cake ...` responde `Cannot add children to ingress/clsact qdisc.` Sin IFB ni hijos en ingress, la receta IFB+CAKE no se puede ejecutar en este hardware.
+
+**Alternativa probada: CAKE en el egress de wlan0** (post-DNAT, `dual-dsthost`, con rollback armado y cancelado). Mediciones:
+
+| Configuración | Descarga LAN wlan0→laptop | Descarga desde Internet | Ping 8.8.8.8 bajo carga | Ping en reposo |
+|---|---|---|---|---|
+| cake unlimited (base) | 15.8 MB/s (126 Mbps) | ~8.4 Mbps | ~1000–1300 ms | ~34 ms |
+| cake 8 Mbit | 0.15–0.42 MB/s | 17–24 KB/s | 118 ms (placa) / 182 ms (laptop) | 190 ms |
+| cake 50 Mbit | 5.49 MB/s (44 Mbps, 88%) | no medido | no medido | no medido |
+
+**Lectura crítica.** El mecanismo de backpressure sí funciona en parte: el ping a Internet bajo carga bajó de ~1.1 s a ~120–180 ms. Pero el plan no cumple sus criterios: no baja de 80 ms y, a 8 Mbit, CAKE entrega solo una fracción de su tope (42% en LAN y una descarga de Internet inutilizable), con 190 ms en reposo. A 50 Mbit rinde 88%, así que el problema no es el driver Unisoc (aceptó la qdisc sin errores; en `dmesg` solo hay avisos previos de `sprdwl_tcp_ack_handle`), sino el régimen de 8 Mbit combinado con la pérdida de agregación Wi-Fi y un enlace WAN que varía entre ~6 y ~13 Mbps: un tope fijo no puede seguir a un cuello variable.
+
+**Decisión.** No se integra nada y `wlan0` queda en su estado original (`cake unlimited`). Si se reintenta, probar 12–15 Mbit y medir el intercambio latencia/velocidad; la opción más sólida sigue siendo uplink Ethernet.
+
+**Vigencia.** Hasta repetir la prueba con otro tope o cambiar de mecanismo.
+
+---
+
 Resolvido en esta pasada: bug de DNS (`hallazgo 12`), notebook devuelta al
 repetidor de 5 GHz (`hallazgo 13`), límite del roaming documentado (`14`),
 Clientes con fuente real (`15`), el SSID con espacios que se perdía (`16`) y la
